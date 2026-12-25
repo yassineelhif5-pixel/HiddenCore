@@ -2,6 +2,7 @@ from pathlib import Path
 import os
 import secrets
 import httpx
+import asyncio
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -18,6 +19,7 @@ from hidden_core.models import EvaluationRequest, EvaluationResult
 from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
+from hidden_core.freepool import free_pool, refresh_loop
 
 app = FastAPI(
     title="HIDDEN CORE",
@@ -88,6 +90,30 @@ def require_admin(authorization: str | None) -> None:
     expected = f"Bearer {configured_token}"
     if not authorization or not secrets.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Invalid administrator credentials")
+
+
+@app.on_event("startup")
+async def start_freepool_refresh() -> None:
+    app.state.freepool_task = asyncio.create_task(refresh_loop())
+
+
+@app.on_event("shutdown")
+async def stop_freepool_refresh() -> None:
+    task = getattr(app.state, "freepool_task", None)
+    if task:
+        task.cancel()
+
+
+@app.get("/v1/admin/freepool")
+async def get_freepool(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    return free_pool.snapshot()
+
+
+@app.post("/v1/admin/freepool/refresh")
+async def refresh_freepool(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    return await free_pool.refresh()
 
 
 @app.get("/health")
