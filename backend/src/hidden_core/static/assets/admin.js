@@ -12,3 +12,8 @@ $("settings-form").addEventListener("submit",async e=>{e.preventDefault();$("sav
 if(token){$("token").value=token;connect();}else showLogin();
 
 $("test-openrouter").addEventListener("click",async()=>{$("test-openrouter").disabled=true;$("openrouter-status").textContent="Vérification…";try{const result=await api("/v1/admin/openrouter/test",{method:"POST"});$("openrouter-status").textContent="Clé valide"+(result.label?" — "+result.label:"")+(result.limit_remaining!=null?" — plafond restant : $"+result.limit_remaining:"");}catch(err){$("openrouter-status").textContent=err.message;}finally{$("test-openrouter").disabled=false;}});
+
+async function loadFreePool(){const d=await api("/v1/admin/freepool");$("freepool-status").textContent=d.count+" modèles gratuits · dernière actualisation : "+(d.last_refresh||"pas encore actualisé")+(d.last_error?" · erreur : "+d.last_error:"");$("freepool-models").innerHTML=d.models.slice(0,40).map(m=>'<span><b>'+String(m.name||m.id).replace(/[&<>"]/g,'')+'</b><br><small>'+String(m.id).replace(/[&<>"]/g,'')+'</small></span>').join("")||"<span>Aucun modèle gratuit récupéré pour le moment.</span>";}
+$("freepool-refresh").addEventListener("click",async()=>{$("freepool-refresh").disabled=true;try{const d=await api("/v1/admin/freepool/refresh",{method:"POST"});$("freepool-status").textContent=d.count+" modèles gratuits · actualisé";await loadFreePool();}catch(e){$("freepool-status").textContent=e.message;}finally{$("freepool-refresh").disabled=false;}});
+const previousConnect=connect;
+connect=async function(){await previousConnect();if(!$("console").hidden){try{await loadFreePool();}catch(e){$("freepool-status").textContent=e.message;}}};
