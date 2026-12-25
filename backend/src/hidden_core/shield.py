@@ -1,0 +1,135 @@
+"""ShieldHiddenCore request protection.
+
+This layer inspects transport metadata only. It never reads request bodies,
+prompts, RAG context, documents, database content or other business payloads.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from collections import defaultdict, deque
+from urllib.parse import unquote
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+
+SUSPICIOUS_PATH_PARTS = (
+    "../", "..\\", "%2e%2e", "%252e%252e", "\x00",
+)
+SCANNER_PATHS = (
+    "/wp-admin", "/wp-login.php", "/.env", "/.git/", "/phpmyadmin",
+    "/cgi-bin/", "/server-status", "/vendor/phpunit",
+)
+SAFE_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
+
+
+def _agent_credentials() -> dict[str, str]:
+    raw = os.getenv("HC_AGENT_TOKENS", "").strip()
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("HC_AGENT_TOKENS must be a JSON object") from exc
+    if not isinstance(value, dict) or any(
+        not isinstance(k, str) or not isinstance(v, str) or not k or not v
+        for k, v in value.items()
+    ):
+        raise RuntimeError("HC_AGENT_TOKENS must map non-empty agent IDs to non-empty tokens")
+    return value
+
+
+class ShieldHiddenCore:
+    """Small in-process guard for suspicious requests and per-agent credentials."""
+
+    def __init__(self, limit: int = 120, window_seconds: int = 60) -> None:
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow_rate(self, key: str, now: float | None = None) -> bool:
+        instant = time.monotonic() if now is None else now
+        with self._lock:
+            hits = self._hits[key]
+            while hits and instant - hits[0] >= self.window_seconds:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return False
+            hits.append(instant)
+            return True
+
+    @staticmethod
+    def suspicious_path(path: str) -> bool:
+        lowered = path.lower()
+        decoded = unquote(unquote(lowered))
+        if any(part in lowered or part in decoded for part in SUSPICIOUS_PATH_PARTS):
+            return True
+        return any(decoded.startswith(prefix) for prefix in SCANNER_PATHS)
+
+    @staticmethod
+    def validate_agent(agent_id: str, authorization: str) -> bool:
+        credentials = _agent_credentials()
+        expected = credentials.get(agent_id)
+        if not expected:
+            return False
+        return authorization.startswith("Bearer ") and __import__("hmac").compare_digest(
+            authorization[7:], expected
+        )
+
+
+class ShieldMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, shield: ShieldHiddenCore | None = None) -> None:
+        super().__init__(app)
+        self.shield = shield or ShieldHiddenCore()
+
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+        method = request.method.upper()
+
+        if method not in SAFE_METHODS:
+            return JSONResponse(status_code=405, content={"detail": "Method not allowed by ShieldHiddenCore"})
+
+        if self.shield.suspicious_path(path):
+            return JSONResponse(status_code=404, content={"detail": "Resource not found"})
+
+        # API agent identities must have their own explicitly provisioned credential.
+        # Human/admin access remains governed by the separate API/admin token layer.
+        agent_id = request.headers.get("x-hc-agent-id")
+        if agent_id:
+            if len(agent_id) > 128 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", agent_id):
+                return JSONResponse(status_code=400, content={"detail": "Invalid agent identity"})
+            if not self.shield.validate_agent(agent_id, request.headers.get("authorization", "")):
+                return JSONResponse(status_code=403, content={"detail": "Agent is not authorized"})
+
+        client_host = request.client.host if request.client else "unknown"
+        if not self.shield.allow_rate(client_host):
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(self.shield.window_seconds)},
+                content={"detail": "Request rate limit exceeded"},
+            )
+
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["Cache-Control"] = "no-store" if path.startswith("/v1/") else "private, no-cache"
+        response.headers["X-HC-Shield"] = "active"
+
+        # Harden cookies set by the application; never expose cookie values in logs.
+        for cookie in response.headers.getlist("set-cookie"):
+            hardened = cookie
+            if "secure" not in cookie.lower():
+                hardened += "; Secure"
+            if "httponly" not in cookie.lower():
+                hardened += "; HttpOnly"
+            if "samesite=" not in cookie.lower():
+                hardened += "; SameSite=Strict"
+            response.headers.append("set-cookie", hardened)
+        return response
