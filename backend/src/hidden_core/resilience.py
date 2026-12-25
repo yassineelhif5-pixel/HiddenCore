@@ -139,9 +139,11 @@ class ResilienceEngine:
                 state.opened_at = now
                 state.last_transition = now
 
-            if not enough_data:
+            if state.breaker_state == "open":
+                status, recommendation = "critical", "failover_or_hold"
+            elif not enough_data:
                 status, recommendation = "warming_up", "observe"
-            elif state.breaker_state == "open" or score >= 65:
+            elif score >= 65:
                 status, recommendation = "critical", "failover_or_hold"
             elif score >= 40:
                 status, recommendation = "degraded", "throttle_and_route_around"
