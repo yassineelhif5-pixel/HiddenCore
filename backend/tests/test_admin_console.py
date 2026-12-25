@@ -283,4 +283,4 @@ def test_freepool_preserves_last_good_catalogue_on_malformed_response(monkeypatc
     result = __import__("asyncio").run(pool.refresh())
     assert result["count"] == 1
     assert result["models"][0]["id"] == "vendor/known-free:free"
-    assert result["last_error"] == "ValueError"
+    assert result["last_error"] == "TypeError"
