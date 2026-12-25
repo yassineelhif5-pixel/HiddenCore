@@ -7,21 +7,28 @@
 - [x] In-memory hash-chain audit demonstration
 - [x] Unit tests and Docker packaging
 
-## 0.2 HC-GUARD
+## 0.2 HC-TRACE / CONTROL CENTER
+- [x] Browser-based security control dashboard
+- [x] Runtime event ingestion and summary endpoints
+- [x] Potential policy-bypass correlation (decision vs enforcement)
+- [x] Input/output token and reported-cost counters
+- [x] Clearly labelled synthetic demo mode
+- [ ] Durable event storage and retention
+- [ ] Authenticated telemetry ingestion and tenant isolation
+- [ ] Per-agent and per-model usage breakdowns
+
+## 0.3 HC-GUARD
 - [ ] Versioned policy schema and administration
 - [ ] Authenticated workload identities (OIDC)
 - [ ] Decision API with request IDs and expiry
-- [ ] Enforcement adapter and rate limiting
-
-## 0.3 HC-TRACE
-- [ ] Durable append-only audit backend
-- [ ] External signing key and rotation
-- [ ] Structured security events, retention, and alert hooks
+- [ ] Enforcement adapters for tool calls and document APIs
+- [ ] Rate limiting and approval workflow for critical actions
 
 ## 0.4 HC-AI / HC-SHIELD
 - [ ] Agent tool-call policy adapter
 - [ ] RAG retrieval authorization propagation
 - [ ] Document classification, export controls, redaction
+- [ ] Provider adapters for LLM token usage and cost normalization
 
 ## 0.5 HC-INTEGRITY / HC-RECOVERY
 - [ ] Signed artifact manifest verification
