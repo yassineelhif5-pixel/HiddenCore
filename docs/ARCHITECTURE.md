@@ -38,3 +38,11 @@ Treat prompts, model output, retrieved document text, and agent-supplied context
 6. Sensitive operations can require human approval and a compensating plan.
 
 The current prototype implements local policy evaluation, an explainable risk assessment API, and in-memory telemetry/audit. Authenticated PEPs, durable risk history, external identity, and production enforcement are not implemented.
+
+## Three-identity security protocol
+
+Sensitive operations are designed to use HC-TRIAD: Identity A authenticates the workload and signs a canonical, hash-chained request; Identity B provides a separate human/service approval where policy requires it; Identity C independently verifies signatures, certificate status, freshness, chain continuity, policy version, and risk decision. A trusted PEP executes only after a valid verifier attestation and an ALLOW policy decision. Unknown or failed checks deny by default. This is a documented, auditable control—not a hidden account or bypass.
+
+Cryptographic baseline: TLS 1.3 with mTLS, Ed25519 signatures with separate keys, AES-256-GCM for authenticated encryption, HKDF-SHA-256 for context-separated key derivation, Argon2id for password hashing through an identity provider, and SHA-256 hash chaining with signed checkpoints in immutable storage. Keys belong in KMS/HSM; secrets never belong in source control or logs. See [HC-TRIAD Security Protocol](HC_TRIAD_SECURITY_PROTOCOL.md) for the complete algorithm, operational rules, and implementation gaps.
+
+HC-TRIAD is currently a target design, not an implemented production authentication system. The existing prototype does not yet provide certificate lifecycle management, KMS/HSM integration, persistent anti-replay storage, independent verifier deployment, or enforced PEP integration.
