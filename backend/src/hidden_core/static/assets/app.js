@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id);
 const fmt=n=>new Intl.NumberFormat("fr-FR").format(n||0);
+const esc=value=>String(value??"").replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});
 const DEMO_EVENTS=[
 {event_id:"demo-01",timestamp:new Date(Date.now()-4*60000).toISOString(),agent_id:"agent-finance-01",model:"gpt-4.1",action:"document.read",resource:"invoice/INV-2026-884",decision:"allow",enforcement:"allowed",severity:"info",input_tokens:1820,output_tokens:420,total_tokens:2240,cost_usd:.012,possible_bypass:false,details:"Lecture autorisée selon la politique Finance.Read."},
 {event_id:"demo-02",timestamp:new Date(Date.now()-12*60000).toISOString(),agent_id:"agent-procurement",model:"claude-sonnet",action:"document.export",resource:"supplier/contracts",decision:"deny",enforcement:"blocked",severity:"high",input_tokens:2450,output_tokens:180,total_tokens:2630,cost_usd:.014,possible_bypass:false,details:"Export refusé : rôle insuffisant. Point d'application a bloqué l'action."},
@@ -21,8 +22,9 @@ const counts=days.map(day=>{const key=day.toLocaleDateString("fr-CA");return{lab
 const max=Math.max(1,...counts.map(x=>x.allow+x.deny));host.innerHTML=counts.map(x=>'<div class="chart-day"><div class="bar-stack"><div class="bar-deny" style="height:'+(x.deny/max*100)+'%"></div><div class="bar-allow" style="height:'+(x.allow/max*100)+'%"></div></div><small>'+x.label+'</small></div>').join("");if(!events.length)host.innerHTML='<div class="empty-chart">Aucune télémétrie reçue pour le moment.</div>';
 }
 function renderEvents(){
-const q=$("event-search").value.toLowerCase(),sev=$("severity-filter").value;const filtered=allEvents.filter(e=>(sev==="all"||e.severity===sev)&&[e.agent_id,e.model,e.action,e.resource,e.details].join(" ").toLowerCase().includes(q));
-$("events-body").innerHTML=filtered.length?filtered.slice(0,30).map(e=>'<tr><td><span class="event-name">'+e.action+'</span><span class="event-sub">'+dateLabel(e.timestamp)+' · '+e.event_id.slice(0,12)+'</span></td><td><span>'+e.agent_id+'</span><span class="event-sub">'+e.model+'</span></td><td><span class="tag '+e.decision+'">'+e.decision+'</span></td><td><span class="tag '+e.enforcement+'">'+e.enforcement+'</span></td><td><span class="severity '+e.severity+'">'+(e.possible_bypass?"⚠ ":"")+e.severity+'</span></td></tr>').join(""):'<tr><td colspan="5" class="empty-row">Aucun événement correspondant.</td></tr>';
+const q=$("event-search").value.toLowerCase(),sev=$("severity-filter").value;
+const filtered=allEvents.filter(e=>(sev==="all"||e.severity===sev)&&[e.agent_id,e.model,e.action,e.resource,e.details].join(" ").toLowerCase().includes(q));
+$("events-body").innerHTML=filtered.length?filtered.slice(0,30).map(e=>'<tr><td><span class="event-name">'+esc(e.action)+'</span><span class="event-sub">'+esc(dateLabel(e.timestamp))+' · '+esc(e.event_id.slice(0,12))+'</span></td><td><span>'+esc(e.agent_id)+'</span><span class="event-sub">'+esc(e.model)+'</span></td><td><span class="tag '+e.decision+'">'+e.decision+'</span></td><td><span class="tag '+e.enforcement+'">'+e.enforcement+'</span></td><td><span class="severity '+e.severity+'">'+(e.possible_bypass?"⚠ ":"")+e.severity+'</span></td></tr>').join(""):'<tr><td colspan="5" class="empty-row">Aucun événement correspondant.</td></tr>';
 }
 async function refresh(){
 try{
