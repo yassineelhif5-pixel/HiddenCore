@@ -51,7 +51,7 @@
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let token=sessionStorage.getItem("hc_admin_token")||"", models=[];
+let token="", models=[];
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,method="GET"){
  const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token}});
@@ -66,14 +66,14 @@ function render(){
 async function load(){
  $("refresh").disabled=true;$("status").textContent="Récupération du catalogue OpenRouter…";
  try{const d=await api("/v1/admin/freepool");models=d.models||[];$("status").textContent=models.length+" modèles · dernière actualisation : "+(d.last_refresh||"en attente")+(d.last_error?" · erreur : "+d.last_error:"");render();}
- catch(e){$("status").textContent=e.message;if(e.message.includes("401")){sessionStorage.removeItem("hc_admin_token");token="";$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("login-error").textContent=e.message;}}
+ catch(e){$("status").textContent=e.message;if(e.message.includes("401")){token="";$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("login-error").textContent=e.message;}}
  finally{$("refresh").disabled=false;}
 }
-async function connect(){token=$("token").value.trim();if(!token){$("login-error").textContent="Jeton requis.";return;}sessionStorage.setItem("hc_admin_token",token);try{await api("/v1/admin/freepool");$("login").classList.add("hidden");$("catalogue").classList.remove("hidden");await load();}catch(e){$("login-error").textContent=e.message;sessionStorage.removeItem("hc_admin_token");token="";}}
+async function connect(){token=$("token").value.trim();if(!token){$("login-error").textContent="Jeton requis.";return;}try{await api("/v1/admin/freepool");$("login").classList.add("hidden");$("catalogue").classList.remove("hidden");await load();}catch(e){$("login-error").textContent=e.message;token="";}}
 $("connect").addEventListener("click",connect);$("token").addEventListener("keydown",e=>{if(e.key==="Enter")connect();});
 $("refresh").addEventListener("click",async()=>{try{const d=await api("/v1/admin/freepool/refresh","POST");models=d.models||[];$("status").textContent=models.length+" modèles · actualisation manuelle terminée";render();}catch(e){$("status").textContent=e.message;}});
 $("search").addEventListener("input",render);
-$("logout").addEventListener("click",()=>{sessionStorage.removeItem("hc_admin_token");token="";models=[];$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("token").value="";});
-if(token){$("token").value=token;connect();}
+$("logout").addEventListener("click",()=>{token="";models=[];$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("token").value="";});
+
 </script>
 </body></html>
