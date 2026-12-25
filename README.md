@@ -131,6 +131,12 @@ Install optional integrations from backend with pip install -e '.[dev,redis,mcp]
 
 OpenRouter is the default model provider. Set `OPENROUTER_API_KEY` in the local `.env` file (create a private key at https://openrouter.ai/keys) and keep the key out of source control. The default model is `openrouter/free`, which automatically selects an available free model. The OpenRouter endpoint is `https://openrouter.ai/api/v1`; HIDDEN CORE never stores the raw key in its settings file. Free models have provider-dependent availability and rate limits; do not assume production-grade uptime. See [OpenRouter free models](https://openrouter.ai/collections/free-models).
 
+## HC-FREEPOOL — Free model discovery
+
+HC-FREEPOOL refreshes the public OpenRouter model catalogue every 30 minutes and filters models advertised with zero prompt and completion pricing. Administrators can inspect the catalogue at `/admin` and request a manual refresh. The discovery request uses the public models endpoint and does not require or collect API credentials.
+
+HC-FREEPOOL does **not** extract, scrape, guess, share, or rotate third-party API keys. Actual inference uses only credentials explicitly configured by the administrator in server-side secret storage (for example `OPENROUTER_API_KEY`). Free model availability, quotas and rate limits are controlled by each upstream provider and may change without notice. The current implementation discovers OpenRouter's aggregated catalogue; it does not yet perform live inference health checks against every listed model.
+
 ## Web administration console
 
 Open `/admin` for the protected administration interface. It displays telemetry, risk and alert statistics and lets an administrator declare the target AI provider/model, database engine, Redis backend and risk thresholds. Configure `HC_ADMIN_TOKEN` through a server-side secret manager before use; the admin API fails closed when it is absent. Set `HC_SETTINGS_PATH` to a persistent writable volume (Docker Compose provisions `hidden-core-settings`). Only secret references such as `env:HC_LLM_API_KEY` or `secret://llm/api-key` can be stored; raw API keys, passwords and connection strings are rejected.
