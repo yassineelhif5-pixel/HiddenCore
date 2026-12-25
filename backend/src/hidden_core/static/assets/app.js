@@ -14,7 +14,7 @@ const DEMO_RISKS=[
 {assessment_id:"risk-demo-03",timestamp:new Date(Date.now()-42*60000).toISOString(),agent_id:"agent-support",action:"customer.lookup",resource:"crm/customer/1044",score:12,level:"low",recommended_action:"allow",factors:[{code:"data_sensitivity",label:"Sensibilité des données",points:5,explanation:"Données internes"},{code:"behavior_anomaly",label:"Anomalie comportementale",points:7,explanation:"Comportement légèrement atypique"}]}
 ];
 let demoMode=false,allEvents=[],allRisks=[],summary={};
-let apiToken=sessionStorage.getItem("hc_api_token")||"";
+let apiToken="";
 const apiAuthStatus=$("api-auth-status");
 function updateApiAuthStatus(message){
 if(apiAuthStatus)apiAuthStatus.textContent=message;
@@ -26,11 +26,11 @@ return fetch(url,{headers:{"Authorization":"Bearer "+apiToken}});
 $("api-connect").addEventListener("click",()=>{
 const entered=$("api-token").value.trim();
 if(!entered){updateApiAuthStatus("Saisissez le jeton API.");return;}
-apiToken=entered;sessionStorage.setItem("hc_api_token",apiToken);
+apiToken=entered;
 updateApiAuthStatus("Jeton enregistré pour cet onglet.");refresh();
 });
 $("api-disconnect").addEventListener("click",()=>{
-apiToken="";sessionStorage.removeItem("hc_api_token");$("api-token").value="";
+apiToken="";$("api-token").value="";
 updateApiAuthStatus("Déconnecté. Les données réelles nécessitent un jeton API.");refresh();
 });
 updateApiAuthStatus(apiToken?"Jeton API chargé pour cet onglet.":"Authentification API requise pour les données réelles.");
@@ -72,7 +72,7 @@ var riskSummary={assessments:3,average_score:54,high_or_critical:2,critical:1};
 }else{
 if(!apiToken){$("last-update").textContent="Jeton API requis — utilisez le champ de connexion.";return;}
 const results=await Promise.all([apiFetch("/v1/telemetry/summary"),apiFetch("/v1/telemetry/events?limit=100"),apiFetch("/v1/risk/events?limit=100"),apiFetch("/v1/risk/summary")]);
-if(results.some(r=>r.status===401)){apiToken="";sessionStorage.removeItem("hc_api_token");updateApiAuthStatus("Jeton API invalide ou expiré.");throw new Error("API authentication failed");}
+if(results.some(r=>r.status===401)){apiToken="";updateApiAuthStatus("Jeton API invalide ou expiré.");throw new Error("API authentication failed");}
 if(results.some(r=>!r.ok))throw new Error("API telemetry or risk unavailable");
 summary=await results[0].json();allEvents=await results[1].json();allRisks=await results[2].json();riskSummary=await results[3].json();
 }
