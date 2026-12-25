@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d">
+  <title>HIDDEN CORE — Security Control Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="brand-mark"><span></span><span></span><span></span></span><span><b>HIDDEN CORE</b><small>INDEPENDENT CONTROL PLANE</small></span></a>
+  <div class="workspace"><span class="live-dot"></span><span>ENVIRONMENT</span><b>LOCAL / DEV</b></div>
+  <div class="nav-label">CONTROL CENTER</div>
+  <nav>
+    <a class="nav-item active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+    <a class="nav-item" href="#security"><span class="nav-icon">⌁</span> Security events <span class="nav-count" id="nav-violations">0</span></a>
+    <a class="nav-item" href="#agents"><span class="nav-icon">⌘</span> AI agents</a>
+    <a class="nav-item" href="#tokens"><span class="nav-icon">◉</span> Token & cost</a>
+    <a class="nav-item" href="#policies"><span class="nav-icon">⛨</span> Policy control</a>
+  </nav>
+  <div class="sidebar-bottom"><div class="core-status"><span class="status-orb"></span><div><b>CORE ENGINE</b><small>API connected</small></div><span class="status-check">✓</span></div><div class="sidebar-foot">HIDDEN CORE <span>v0.2.0-dev</span></div></div>
+</aside>
+<main class="main">
+<header class="topbar"><div class="crumb">HIDDEN CORE <span>/</span> <b>OVERVIEW</b></div><div class="top-actions"><span class="system-state"><i></i> MONITORING ACTIVE</span><button class="btn" id="demo-toggle">◈ <span>Mode démo</span></button><button class="icon-btn" id="refresh" title="Actualiser">↻</button><div class="avatar">HC</div></div></header>
+<section class="page" id="overview">
+  <div class="page-heading"><div><div class="eyebrow">AUTONOMOUS AI GOVERNANCE</div><h1>Security Control Center</h1><p>Supervision indépendante des agents IA, des autorisations et des flux d'exécution.</p></div><div class="heading-meta"><span class="live-dot"></span><span id="last-update">En attente des événements</span></div></div>
+  <div class="demo-banner" id="demo-banner" hidden><b>MODE DÉMONSTRATION</b><span>Les événements et métriques affichés sont fictifs. Désactive ce mode pour revenir aux données reçues par l'API.</span></div>
+  <div class="metric-grid">
+    <article class="metric-card"><div class="metric-top"><span>TRAITEMENTS OBSERVÉS</span><span class="metric-icon cyan">⌁</span></div><div class="metric-value" id="m-events">0</div><div class="metric-foot">Total des événements reçus</div></article>
+    <article class="metric-card"><div class="metric-top"><span>TENTATIVES REFUSÉES</span><span class="metric-icon amber">⛨</span></div><div class="metric-value" id="m-denied">0</div><div class="metric-foot">Décisions DENY</div></article>
+    <article class="metric-card alert-card"><div class="metric-top"><span>VIOLATIONS POTENTIELLES</span><span class="metric-icon red">!</span></div><div class="metric-value" id="m-violations">0</div><div class="metric-foot"><span class="red-text" id="violation-caption">Aucun signal détecté</span></div></article>
+    <article class="metric-card"><div class="metric-top"><span>TOKENS CONSOMMÉS</span><span class="metric-icon violet">◉</span></div><div class="metric-value" id="m-tokens">0</div><div class="metric-foot">Entrée + sortie</div></article>
+  </div>
+  <div class="main-grid">
+    <article class="panel"><div class="panel-head"><div><div class="eyebrow">RUNTIME TELEMETRY</div><h2>Activité des traitements</h2></div><span class="period-pill">7 DERNIERS JOURS</span></div><div class="chart-legend"><span><i class="legend-cyan"></i> Autorisés</span><span><i class="legend-red"></i> Refusés</span><span class="chart-total" id="activity-total">0 événements</span></div><div class="activity-chart" id="activity-chart"><div class="empty-chart">Aucune télémétrie reçue pour le moment.</div></div></article>
+    <article class="panel"><div class="panel-head"><div><div class="eyebrow">ENFORCEMENT STATUS</div><h2>Contrôle des accès</h2></div><span class="shield-icon">⛨</span></div><div class="integrity-score"><div class="score-ring" id="score-ring"><div><b id="score-value">—</b><small>CONFORMITÉ</small></div></div><div class="score-copy"><b id="score-title">En attente</b><small id="score-desc">Les contrôles apparaîtront à réception des événements.</small></div></div><div class="control-row"><span><i class="dot green"></i> Opérations autorisées</span><b id="allowed-count">0</b></div><div class="control-row"><span><i class="dot amber"></i> Opérations bloquées</span><b id="blocked-count">0</b></div><div class="control-row"><span><i class="dot red"></i> Contournements possibles</span><b id="bypass-count">0</b></div></article>
+  </div>
+  <div class="lower-grid">
+    <article class="panel" id="security"><div class="panel-head"><div><div class="eyebrow">THREAT DETECTION</div><h2>Événements de sécurité récents</h2></div><a href="#security" class="text-link">Journal complet ↗</a></div><div class="filters"><input id="event-search" type="search" placeholder="Rechercher agent, action, ressource…"><select id="severity-filter"><option value="all">Toutes sévérités</option><option value="critical">Critique</option><option value="high">Haute</option><option value="medium">Moyenne</option><option value="low">Faible</option><option value="info">Info</option></select></div><div class="table-wrap"><table><thead><tr><th>ÉVÉNEMENT</th><th>AGENT / MODÈLE</th><th>DÉCISION</th><th>APPLICATION</th><th>SÉVÉRITÉ</th></tr></thead><tbody id="events-body"><tr><td colspan="5" class="empty-row">Aucun événement de sécurité enregistré.</td></tr></tbody></table></div></article>
+    <article class="panel" id="tokens"><div class="panel-head"><div><div class="eyebrow">AI OBSERVABILITY</div><h2>Consommation IA</h2></div><span class="metric-icon violet">◉</span></div><div class="token-total"><b id="token-total">0</b><span>tokens au total</span></div><div class="token-bar-row"><div><span>Input tokens</span><b id="input-total">0</b></div><div class="bar-track"><i id="input-bar"></i></div></div><div class="token-bar-row"><div><span>Output tokens</span><b id="output-total">0</b></div><div class="bar-track"><i id="output-bar"></i></div></div><div class="cost-box"><span>COÛT ESTIMÉ (USD)</span><b id="cost-total">$0.00</b></div><p class="footnote">Le coût dépend des tarifs configurés par fournisseur. Les tokens doivent être remontés par les connecteurs LLM.</p></article>
+  </div>
+  <article class="panel architecture-panel" id="policies"><div class="panel-head"><div><div class="eyebrow">INDEPENDENT CONTROL LOOP</div><h2>Chaîne de contrôle HIDDEN CORE</h2></div><span class="period-pill">POLICY → ENFORCEMENT → EVIDENCE</span></div><div class="flow"><div class="flow-node"><span>01</span><b>AI / AGENT</b><small>Proposition d'action</small></div><div class="flow-arrow">→</div><div class="flow-node core-node"><span>02</span><b>HC-GUARD</b><small>Décision de politique</small></div><div class="flow-arrow">→</div><div class="flow-node"><span>03</span><b>ENFORCEMENT</b><small>Autoriser / bloquer</small></div><div class="flow-arrow">→</div><div class="flow-node"><span>04</span><b>HC-TRACE</b><small>Preuve & audit</small></div></div><div class="architecture-note"><span>ⓘ</span> Une décision DENY suivie d'une exécution observée ou autorisée par le point d'application déclenche un signal de contournement potentiel. Une simple tentative refusée n'est pas une violation confirmée.</div></article>
+  <footer>HIDDEN CORE <span>INDEPENDENT SECURITY & CONTROL ARCHITECTURE</span><span>PROTOTYPE — NOT A PRODUCTION SECURITY BOUNDARY</span></footer>
+</section>
+</main>
+</div>
+<script src="/assets/app.js"></script>
+</body></html>
