@@ -15,3 +15,23 @@ def test_identifiers_are_validated():
     config=DataSourceConfig(source_id="db",connector_type="sqlserver",display_name="DB",
         credential_reference="secret://db",approved_views=["v; DROP TABLE users"])
     with pytest.raises(ValueError): config.validate_identifiers()
+
+
+def test_data_source_rejects_raw_credential_values():
+    with pytest.raises(ValueError):
+        DataSourceConfig(
+            source_id="unsafe",
+            connector_type="custom",
+            display_name="Unsafe source",
+            credential_reference="password=plain-text-secret",
+        )
+
+
+def test_data_source_accepts_secret_reference():
+    config = DataSourceConfig(
+        source_id="safe",
+        connector_type="custom",
+        display_name="Safe source",
+        credential_reference="env:HC_SOURCE_TOKEN",
+    )
+    assert config.credential_reference == "env:HC_SOURCE_TOKEN"
