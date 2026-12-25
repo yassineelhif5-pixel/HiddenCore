@@ -34,10 +34,18 @@ class TechnicalEventIn(BaseModel):
 class TechnicalEvent(TechnicalEventIn):
     event_id:str; received_at:datetime
 class DataSourceRegistry:
-    def __init__(self): self.sources={}; self.events=[]; self.lock=threading.RLock()
-    def register(self,config):
+    def __init__(self, max_sources=500):
+        self.sources = {}
+        self.events = []
+        self.lock = threading.RLock()
+        self.max_sources = max(50, max_sources)
+
+    def register(self, config):
         config.validate_identifiers()
-        with self.lock: self.sources[config.source_id]=config
+        with self.lock:
+            if config.source_id not in self.sources and len(self.sources) >= self.max_sources:
+                raise ValueError("Maximum number of registered data sources reached")
+            self.sources[config.source_id] = config
         return config
     def list_sources(self):
         with self.lock: return list(self.sources.values())
