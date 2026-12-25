@@ -23,8 +23,6 @@ app = FastAPI(
     version="0.3.0",
     description="Independent AI security, risk and control plane",
 )
-app.add_middleware(ApiAuthenticationMiddleware)
-
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
 shared_cache = build_cache()
@@ -73,6 +71,9 @@ class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
             if not secrets.compare_digest(supplied, expected):
                 return JSONResponse(status_code=401, content={"detail": "Invalid API credentials"})
         return await call_next(request)
+
+
+app.add_middleware(ApiAuthenticationMiddleware)
 
 
 def require_admin(authorization: str | None) -> None:
