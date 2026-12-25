@@ -71,6 +71,8 @@ def test_admin_settings_apply_risk_thresholds(monkeypatch, tmp_path):
     from hidden_core.main import risk_engine
 
     monkeypatch.setenv("HC_ADMIN_TOKEN", "test-admin-token")
+    from hidden_core.admin_settings import admin_settings_store
+    admin_settings_store.path = tmp_path / "admin-settings.json"
     payload = {
         "model": {"provider": "openai", "model_id": "test-model"},
         "database": {"engine": "sqlite"},
