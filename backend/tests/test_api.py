@@ -29,3 +29,22 @@ def test_audit_verification_endpoint():
     response = client.get("/v1/audit/verify")
     assert response.status_code == 200
     assert response.json()["valid"] is True
+
+
+def test_audit_chain_is_thread_safe_under_concurrent_appends():
+    from concurrent.futures import ThreadPoolExecutor
+    from hidden_core.audit import AuditChain
+
+    chain = AuditChain()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(
+            lambda index: chain.append(
+                subject=f"agent-{index}", action="observe",
+                resource="runtime", decision="allow"
+            ),
+            range(200),
+        ))
+    events = chain.list_events()
+    assert len(events) == 200
+    assert [event["sequence"] for event in events] == list(range(1, 201))
+    assert chain.verify()
