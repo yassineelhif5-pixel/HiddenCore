@@ -21,6 +21,7 @@ from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
+from hidden_core.resilience import RuntimeObservation, resilience_engine
 
 app = FastAPI(
     title="HIDDEN CORE",
@@ -123,6 +124,18 @@ def shield_status(authorization: str | None = Header(default=None)) -> dict[str,
         "browser_cache_ttl_seconds": max(0, min(86400, int(os.getenv("HC_BROWSER_CACHE_TTL_SECONDS", "300")))),
         "blocked_agent_count": len([item for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",") if item.strip()]),
     }
+
+
+@app.get("/v1/admin/resilience")
+def resilience_status(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    return resilience_engine.snapshot()
+
+
+@app.post("/v1/resilience/observe")
+def observe_runtime(observation: RuntimeObservation) -> dict[str, object]:
+    """Ingest technical resource/agent health metadata; no business payloads."""
+    return resilience_engine.observe(observation)
 
 
 @app.get("/v1/admin/freepool")
