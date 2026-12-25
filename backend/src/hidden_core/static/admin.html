@@ -14,6 +14,7 @@
     <a href="#stats" class="nav active">Vue d'ensemble</a>
     <a href="#model" class="nav">Fournisseur IA</a>
     <a href="#freepool" class="nav">HC-FREEPOOL</a>
+    <a href="#shield" class="nav">ShieldHiddenCore</a>
     <a href="#database" class="nav">Base de données</a>
     <a href="#cache" class="nav">Cache</a>
     <a href="#risk" class="nav">Paramètres de risque</a>
@@ -56,6 +57,18 @@
           <p>Actualisation automatique toutes les 30 minutes depuis le catalogue public OpenRouter. Aucun secret tiers n'est extrait ou recherché.</p>
           <div class="section-head"><span id="freepool-status">Chargement du catalogue…</span><button type="button" id="freepool-refresh" class="secondary">Actualiser maintenant</button></div>
           <div id="freepool-models" class="status-grid"></div>
+        </section>
+
+        <section id="shield" class="section panel">
+          <small>APPLICATION PROTECTION / SHIELDHIDDENCORE</small><h2>Protection des accès et des agents</h2>
+          <p>Filtrage des requêtes suspectes, authentification individuelle des agents, limitation de débit et durcissement des en-têtes HTTP et cookies.</p>
+          <div class="cards">
+            <article class="metric"><span>État du bouclier</span><b id="shield-active">—</b></article>
+            <article class="metric"><span>Agents provisionnés</span><b id="shield-agents">—</b></article>
+            <article class="metric"><span>Limite par identité</span><b id="shield-rate">—</b></article>
+          </div>
+          <p id="shield-checks" class="footnote">État de protection disponible après authentification.</p>
+          <p class="footnote">Les identifiants d agents sont configurés côté serveur dans HC_AGENT_TOKENS. Aucun token, cookie, prompt ou contenu métier n est affiché ni inspecté.</p>
         </section>
         <section id="database" class="section panel">
           <small>PERSISTENCE</small><h2>Base de données</h2>
