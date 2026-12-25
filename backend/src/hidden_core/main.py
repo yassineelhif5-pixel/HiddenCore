@@ -6,12 +6,13 @@ from fastapi.staticfiles import StaticFiles
 from hidden_core.audit import AuditChain
 from hidden_core.models import EvaluationRequest, EvaluationResult
 from hidden_core.policy import PolicyEngine
+from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 
 app = FastAPI(
     title="HIDDEN CORE",
-    version="0.2.0",
-    description="Experimental independent security and control layer",
+    version="0.3.0",
+    description="Independent AI security, risk and control plane",
 )
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
@@ -47,6 +48,23 @@ def evaluate_policy(request: EvaluationRequest) -> EvaluationResult:
         )
     )
     return EvaluationResult(decision=decision, reason=reason, policy_id=policy_id)
+
+
+@app.post("/v1/risk/assess")
+def assess_risk(request: RiskAssessmentRequest) -> dict[str, object]:
+    """Score a proposed operation before execution; enforcement remains at the trusted PEP."""
+    result = risk_store.add(risk_engine.assess(request))
+    return result.model_dump(mode="json")
+
+
+@app.get("/v1/risk/events")
+def risk_events(limit: int = Query(default=100, ge=1, le=1000)) -> list[dict[str, object]]:
+    return [item.model_dump(mode="json") for item in risk_store.list(limit)]
+
+
+@app.get("/v1/risk/summary")
+def risk_summary() -> dict[str, int | float]:
+    return risk_store.summary()
 
 
 @app.post("/v1/telemetry/events")
