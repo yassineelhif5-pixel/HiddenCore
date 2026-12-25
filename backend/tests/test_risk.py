@@ -56,3 +56,19 @@ def test_medium_risk_recommends_monitoring():
     )
     assert result.level == "medium"
     assert result.recommended_action == "monitor"
+
+
+
+def test_custom_thresholds_are_used_by_risk_engine():
+    engine = RiskEngine(medium_threshold=30, high_threshold=60, critical_threshold=90)
+    result = engine.assess(
+        RiskAssessmentRequest(
+            agent_id="agent:threshold",
+            action="document.read",
+            data_sensitivity="confidential",
+            anomaly_score=100,
+        )
+    )
+    assert result.score == 30
+    assert result.level == "medium"
+    assert result.recommended_action == "monitor"
