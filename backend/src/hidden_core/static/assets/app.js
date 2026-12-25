@@ -14,6 +14,26 @@ const DEMO_RISKS=[
 {assessment_id:"risk-demo-03",timestamp:new Date(Date.now()-42*60000).toISOString(),agent_id:"agent-support",action:"customer.lookup",resource:"crm/customer/1044",score:12,level:"low",recommended_action:"allow",factors:[{code:"data_sensitivity",label:"Sensibilité des données",points:5,explanation:"Données internes"},{code:"behavior_anomaly",label:"Anomalie comportementale",points:7,explanation:"Comportement légèrement atypique"}]}
 ];
 let demoMode=false,allEvents=[],allRisks=[],summary={};
+let apiToken=sessionStorage.getItem("hc_api_token")||"";
+const apiAuthStatus=$("api-auth-status");
+function updateApiAuthStatus(message){
+if(apiAuthStatus)apiAuthStatus.textContent=message;
+if($("api-token")&&apiToken)$("api-token").value=apiToken;
+}
+async function apiFetch(url){
+return fetch(url,{headers:{"Authorization":"Bearer "+apiToken}});
+}
+$("api-connect").addEventListener("click",()=>{
+const entered=$("api-token").value.trim();
+if(!entered){updateApiAuthStatus("Saisissez le jeton API.");return;}
+apiToken=entered;sessionStorage.setItem("hc_api_token",apiToken);
+updateApiAuthStatus("Jeton enregistré pour cet onglet.");refresh();
+});
+$("api-disconnect").addEventListener("click",()=>{
+apiToken="";sessionStorage.removeItem("hc_api_token");$("api-token").value="";
+updateApiAuthStatus("Déconnecté. Les données réelles nécessitent un jeton API.");refresh();
+});
+updateApiAuthStatus(apiToken?"Jeton API chargé pour cet onglet.":"Authentification API requise pour les données réelles.");
 function dateLabel(date){return new Intl.DateTimeFormat("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(date));}
 function renderMetrics(s,rs){
 $("m-events").textContent=fmt(s.total_events);$("m-denied").textContent=fmt(s.denied);$("m-violations").textContent=fmt(s.violations);$("m-tokens").textContent=fmt(s.tokens);$("nav-violations").textContent=fmt(s.violations);
@@ -50,7 +70,9 @@ allEvents=DEMO_EVENTS;allRisks=DEMO_RISKS;
 summary={total_events:5,allowed:2,denied:3,blocked:2,violations:1,tokens:11544,input_tokens:9500,output_tokens:2044,cost_usd:.062};
 var riskSummary={assessments:3,average_score:54,high_or_critical:2,critical:1};
 }else{
-const results=await Promise.all([fetch("/v1/telemetry/summary"),fetch("/v1/telemetry/events?limit=100"),fetch("/v1/risk/events?limit=100"),fetch("/v1/risk/summary")]);
+if(!apiToken){$("last-update").textContent="Jeton API requis — utilisez le champ de connexion.";return;}
+const results=await Promise.all([apiFetch("/v1/telemetry/summary"),apiFetch("/v1/telemetry/events?limit=100"),apiFetch("/v1/risk/events?limit=100"),apiFetch("/v1/risk/summary")]);
+if(results.some(r=>r.status===401)){apiToken="";sessionStorage.removeItem("hc_api_token");updateApiAuthStatus("Jeton API invalide ou expiré.");throw new Error("API authentication failed");}
 if(results.some(r=>!r.ok))throw new Error("API telemetry or risk unavailable");
 summary=await results[0].json();allEvents=await results[1].json();allRisks=await results[2].json();riskSummary=await results[3].json();
 }
