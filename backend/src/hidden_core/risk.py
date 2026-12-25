@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 from threading import Lock
+from collections import deque
+import os
 from typing import ClassVar, Literal
 from uuid import uuid4
 
@@ -140,7 +142,8 @@ class RiskStore:
     """Process-local risk history for the prototype."""
 
     def __init__(self) -> None:
-        self._items: list[RiskAssessment] = []
+        self.max_items = max(100, int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000")))
+        self._items: deque[RiskAssessment] = deque(maxlen=self.max_items)
         self._lock = Lock()
 
     def add(self, item: RiskAssessment) -> RiskAssessment:
