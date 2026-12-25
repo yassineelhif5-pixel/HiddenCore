@@ -28,5 +28,5 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-ignore = ["E401", "E701", "E702", "E704", "I001"]
+ignore = ["E401", "E701", "E702", "I001"]
 target-version = "py312"
