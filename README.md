@@ -202,3 +202,21 @@ Browser caching is deliberately split by sensitivity: API responses and HTML pag
 To quarantine an agent immediately, add its exact ID to the comma-separated `HC_BLOCKED_AGENT_IDS` environment variable and restart the API service. An agent must also be present in `HC_AGENT_TOKENS` with its own credential to be admitted. Unknown, invalid or quarantined agents are rejected. Keep these variables in the server secret/environment configuration, never in browser JavaScript.
 
 **External AI isolation boundary:** HIDDEN CORE does not expose business documents or RAG content through these telemetry endpoints and does not inspect business payloads. The agent allowlist and quarantine prevent unapproved agents from accessing HIDDEN CORE APIs. However, preventing an external AI provider from reading business data after another application has already sent that data requires an outbound gateway / Policy Enforcement Point (PEP) at the data-egress boundary. That PEP must deny unapproved provider destinations before payload transmission. A monitoring-only component cannot retroactively prevent data already sent to a provider. Do not treat metadata-only ShieldHiddenCore as a content DLP engine.
+
+
+## HC-RESILIENCE — Predictive degradation and agent/resource protection
+
+HC-RESILIENCE evaluates technical runtime observations separately for each resource and agent. It combines:
+- Rolling error and retry rates, queue saturation and consecutive failures.
+- A robust latency baseline using median and median absolute deviation (MAD), reducing sensitivity to isolated outliers.
+- An exponentially weighted moving average (EWMA) to expose latency drift.
+- A confidence floor before classifying a new entity, so a handful of observations do not produce an overconfident diagnosis.
+- A hysteretic circuit breaker with CLOSED, OPEN and HALF-OPEN states. Recovery requires a cooldown and consecutive successful probes.
+
+The engine returns an explainable 0–100 degradation score, signals, confidence, breaker state and a recommended response: observe, reduce load, route around the unhealthy entity, or hold/fail over. Agent and resource histories are isolated from one another.
+
+Endpoints:
+- `POST /v1/resilience/observe` — submit technical health metadata (`entity_id`, `entity_type`, success, latency, retries and optional queue/capacity).
+- `GET /v1/admin/resilience` — inspect tracked entities and breaker states (administrator token required).
+
+**Safety boundary:** HC-RESILIENCE is a detector and decision-support engine, not a magic guarantee against every failure. Its recommendations become effective only when a trusted PEP, scheduler, service mesh or gateway enforces throttling, failover or quarantine. It does not kill processes, revoke agent credentials or redirect traffic by itself. Observations must come from trusted runtime adapters. The engine reads technical metadata only and never inspects prompts, documents, RAG results or business payloads. Its state is currently in-memory and process-local; multi-replica production deployments need a shared state backend and distributed coordination.
