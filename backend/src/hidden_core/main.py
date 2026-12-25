@@ -20,7 +20,7 @@ from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
-from hidden_core.shield import ShieldMiddleware
+from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
 
 app = FastAPI(
     title="HIDDEN CORE",
@@ -30,6 +30,7 @@ app = FastAPI(
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
 shared_cache = build_cache()
+shield_core = ShieldHiddenCore()
 
 
 def _resolve_env_secret(reference: str | None) -> str | None:
@@ -66,7 +67,7 @@ def apply_runtime_settings(settings: AdminSettings) -> None:
 class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path
-        if path.startswith("/v1/") and not path.startswith("/v1/admin/"):
+        if path.startswith("/v1/") and not path.startswith("/v1/admin/") and not request.headers.get("x-hc-agent-id"):
             token = os.getenv("HC_API_TOKEN")
             if not token:
                 return JSONResponse(
@@ -81,7 +82,7 @@ class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(ApiAuthenticationMiddleware)
-app.add_middleware(ShieldMiddleware)
+app.add_middleware(ShieldMiddleware, shield=shield_core)
 apply_runtime_settings(admin_settings_store.get())
 
 
@@ -104,6 +105,20 @@ async def stop_freepool_refresh() -> None:
     task = getattr(app.state, "freepool_task", None)
     if task:
         task.cancel()
+
+
+@app.get("/v1/admin/shield")
+def shield_status(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    from hidden_core.shield import _agent_credentials
+    return {
+        "active": True,
+        "rate_limit": shield_core.limit,
+        "window_seconds": shield_core.window_seconds,
+        "provisioned_agent_count": len(_agent_credentials()),
+        "checks": ["agent_credentials", "suspicious_path_patterns", "method_allowlist", "rate_limit", "security_headers", "cookie_hardening"],
+        "content_inspection": False,
+    }
 
 
 @app.get("/v1/admin/freepool")
