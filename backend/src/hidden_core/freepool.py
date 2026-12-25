@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
@@ -24,7 +24,7 @@ class FreePool:
                     response.raise_for_status()
                     payload = response.json()
                 if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-                    raise ValueError("Invalid public model catalogue response")
+                    raise TypeError("Invalid public model catalogue response")
 
                 free: list[dict[str, object]] = []
                 for item in payload["data"]:
@@ -54,7 +54,7 @@ class FreePool:
                             "provider": "OpenRouter",
                         })
                 self.models = sorted(free, key=lambda x: str(x["id"]))
-                self.last_refresh = datetime.now(timezone.utc).isoformat()
+                self.last_refresh = datetime.now(UTC).isoformat()
                 self.last_error = None
             except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
                 # Preserve the last known good catalogue on transient or malformed responses.
