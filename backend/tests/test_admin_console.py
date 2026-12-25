@@ -169,3 +169,44 @@ def test_freepool_html_page_is_served():
     assert response.status_code == 200
     assert "HC-FREEPOOL" in response.text
     assert "/v1/admin/freepool" in response.text
+
+
+def test_shield_blocks_suspicious_paths():
+    response = client.get("/.env")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Resource not found"
+
+
+def test_shield_rejects_unprovisioned_agent(monkeypatch):
+    monkeypatch.setenv("HC_API_TOKEN", "shared-api-token")
+    monkeypatch.setenv("HC_AGENT_TOKENS", '{"agent-approved":"agent-secret"}')
+    response = client.get(
+        "/v1/risk/summary",
+        headers={"X-HC-Agent-ID": "agent-unknown", "Authorization": "Bearer shared-api-token"},
+    )
+    assert response.status_code == 403
+
+
+def test_shield_accepts_provisioned_agent_token(monkeypatch):
+    monkeypatch.setenv("HC_AGENT_TOKENS", '{"agent-approved":"agent-secret"}')
+    response = client.get(
+        "/v1/risk/summary",
+        headers={"X-HC-Agent-ID": "agent-approved", "Authorization": "Bearer agent-secret"},
+    )
+    assert response.status_code == 200
+
+
+def test_shield_adds_security_headers():
+    response = client.get("/health")
+    assert response.headers["x-hc-shield"] == "active"
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_shield_rate_limit_is_sliding_window():
+    from hidden_core.shield import ShieldHiddenCore
+
+    shield = ShieldHiddenCore(limit=2, window_seconds=10)
+    assert shield.allow_rate("client", now=1)
+    assert shield.allow_rate("client", now=2)
+    assert not shield.allow_rate("client", now=3)
+    assert shield.allow_rate("client", now=12)
