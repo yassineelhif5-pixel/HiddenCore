@@ -126,6 +126,12 @@ def admin_page():
     return FileResponse(Path(__file__).parent / "static" / "admin.html")
 
 
+@app.get("/freepool", include_in_schema=False)
+def freepool_page():
+    """Dedicated HTML page for the free-model catalogue."""
+    return FileResponse(Path(__file__).parent / "static" / "freepool.html")
+
+
 @app.get("/v1/admin/overview")
 def admin_overview(authorization: str | None = Header(default=None)) -> dict[str, object]:
     require_admin(authorization)
