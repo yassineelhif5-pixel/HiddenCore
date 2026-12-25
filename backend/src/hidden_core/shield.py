@@ -122,7 +122,6 @@ class ShieldMiddleware(BaseHTTPMiddleware):
             if not self.shield.validate_agent(agent_id, request.headers.get("authorization", "")):
                 return JSONResponse(status_code=403, content={"detail": "Agent is not authorized"})
 
-        authorization = request.headers.get("authorization", "")
         # Do not key buckets by arbitrary bearer values: attackers could force unbounded state.
         # Approved agents get individual buckets; other traffic shares the gateway peer bucket.
         rate_identity = "agent:" + agent_id if agent_id else (request.client.host if request.client else "unknown")
