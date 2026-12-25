@@ -1,15 +1,16 @@
 from pathlib import Path
 import os
 import secrets
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
 from hidden_core.alerts import AlertIn, alert_manager, notification_dispatcher
-from hidden_core.cache import build_cache
+from hidden_core.cache import MemoryCache, RedisCache, build_cache
 from hidden_core.data_sources import DataSourceConfig, TechnicalEventIn, data_source_registry
 from hidden_core.optimizer import OptimizationRequest, recommend
 from hidden_core.models import EvaluationRequest, EvaluationResult
@@ -22,9 +23,56 @@ app = FastAPI(
     version="0.3.0",
     description="Independent AI security, risk and control plane",
 )
+app.add_middleware(ApiAuthenticationMiddleware)
+
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
 shared_cache = build_cache()
+
+
+def _resolve_env_secret(reference: str | None) -> str | None:
+    if not reference:
+        return None
+    if reference.startswith("env:"):
+        value = os.getenv(reference[4:])
+        if not value:
+            raise ValueError(f"Secret reference is not configured: {reference}")
+        return value
+    raise ValueError("This deployment has no secret:// provider configured; use env: references")
+
+
+def apply_runtime_settings(settings: AdminSettings) -> None:
+    """Apply settings that have an implemented runtime adapter; fail before persisting otherwise."""
+    global shared_cache
+    if settings.cache.backend == "memory":
+        candidate_cache = MemoryCache()
+    else:
+        redis_url = _resolve_env_secret(settings.cache.redis_secret_ref)
+        candidate_cache = RedisCache(redis_url)
+        candidate_cache.client.ping()
+    shared_cache = candidate_cache
+    risk_engine.configure_thresholds(
+        medium=settings.risk.medium_threshold,
+        high=settings.risk.high_threshold,
+        critical=settings.risk.critical_threshold,
+    )
+
+
+class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+        if path.startswith("/v1/") and not path.startswith("/v1/admin/"):
+            token = os.getenv("HC_API_TOKEN")
+            if not token:
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "API authentication is not configured"},
+                )
+            expected = f"Bearer {token}"
+            supplied = request.headers.get("authorization", "")
+            if not secrets.compare_digest(supplied, expected):
+                return JSONResponse(status_code=401, content={"detail": "Invalid API credentials"})
+        return await call_next(request)
 
 
 def require_admin(authorization: str | None) -> None:
@@ -82,9 +130,11 @@ def put_admin_settings(
             detail="Risk thresholds must satisfy medium < high < critical",
         )
     try:
+        # Validate and initialize live adapters before committing the new configuration.
+        apply_runtime_settings(settings)
         return admin_settings_store.update(settings).model_dump(mode="json")
-    except OSError as exc:
-        raise HTTPException(status_code=503, detail="Settings storage is not writable") from exc
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=f"Runtime configuration could not be applied: {exc}") from exc
 
 
 @app.post("/v1/policies/evaluate", response_model=EvaluationResult)
