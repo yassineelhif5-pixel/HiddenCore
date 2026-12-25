@@ -64,3 +64,38 @@ def test_admin_page_is_served():
     response = client.get("/admin")
     assert response.status_code == 200
     assert "Administration" in response.text
+
+
+
+def test_admin_settings_apply_risk_thresholds(monkeypatch, tmp_path):
+    from hidden_core.main import risk_engine
+
+    monkeypatch.setenv("HC_ADMIN_TOKEN", "test-admin-token")
+    payload = {
+        "model": {"provider": "openai", "model_id": "test-model"},
+        "database": {"engine": "sqlite"},
+        "cache": {"backend": "memory"},
+        "risk": {"medium_threshold": 30, "high_threshold": 60, "critical_threshold": 90},
+    }
+    response = client.put(
+        "/v1/admin/settings",
+        headers={"Authorization": "Bearer test-admin-token"},
+        json=payload,
+    )
+    assert response.status_code == 200
+    assert (risk_engine.medium_threshold, risk_engine.high_threshold, risk_engine.critical_threshold) == (30, 60, 90)
+    risk_engine.configure_thresholds(25, 50, 75)
+
+
+def test_api_routes_require_api_token(monkeypatch):
+    monkeypatch.setenv("HC_API_TOKEN", "test-api-token")
+    assert client.get("/v1/risk/summary").status_code == 401
+    assert client.get(
+        "/v1/risk/summary",
+        headers={"Authorization": "Bearer test-api-token"},
+    ).status_code == 200
+
+
+def test_api_routes_fail_closed_without_api_token(monkeypatch):
+    monkeypatch.delenv("HC_API_TOKEN", raising=False)
+    assert client.get("/v1/risk/summary").status_code == 503
