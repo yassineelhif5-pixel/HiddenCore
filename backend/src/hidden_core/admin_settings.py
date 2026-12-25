@@ -3,7 +3,6 @@
 Credentials are referenced by secret-manager/environment variable names only.
 This module never stores API keys, passwords or database connection strings.
 """
-import json
 import os
 import re
 import tempfile
@@ -12,13 +11,9 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 _SECRET_REF = re.compile(r"^(env:[A-Z][A-Z0-9_]{1,127}|secret://[A-Za-z0-9._/-]{1,180})$")
-_ALLOWED_PROVIDERS = {"openai", "azure_openai", "anthropic", "custom"}
-_ALLOWED_DATABASES = {"postgresql", "sqlserver", "mysql", "sqlite"}
-_ALLOWED_CACHES = {"memory", "redis"}
 
 
 class ModelSettings(BaseModel):
@@ -88,6 +83,16 @@ class AdminSettings(BaseModel):
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     cache: CacheSettings = Field(default_factory=CacheSettings)
     risk: RiskSettings = Field(default_factory=RiskSettings)
+
+    @model_validator(mode="after")
+    def validate_risk_order(self):
+        if not (self.risk.medium_threshold < self.risk.high_threshold < self.risk.critical_threshold):
+            raise ValueError("Risk thresholds must satisfy medium < high < critical")
+        if self.cache.backend == "redis" and not self.cache.redis_secret_ref:
+            raise ValueError("Redis backend requires a redis_secret_ref")
+        if self.database.engine != "sqlite" and not self.database.connection_secret_ref:
+            raise ValueError("A non-SQLite database requires a connection_secret_ref")
+        return self
 
 
 class AdminSettingsStore:
