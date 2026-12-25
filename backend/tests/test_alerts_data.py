@@ -35,3 +35,21 @@ def test_data_source_accepts_secret_reference():
         credential_reference="env:HC_SOURCE_TOKEN",
     )
     assert config.credential_reference == "env:HC_SOURCE_TOKEN"
+
+
+def test_data_source_registry_bounds_source_cardinality():
+    registry = DataSourceRegistry(max_sources=50)
+    for index in range(50):
+        registry.register(DataSourceConfig(
+            source_id=f"source-{index}",
+            connector_type="custom",
+            display_name=f"Source {index}",
+            credential_reference="secret://test/source",
+        ))
+    with pytest.raises(ValueError, match="Maximum number"):
+        registry.register(DataSourceConfig(
+            source_id="source-overflow",
+            connector_type="custom",
+            display_name="Overflow",
+            credential_reference="secret://test/source",
+        ))
