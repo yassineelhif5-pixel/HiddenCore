@@ -99,6 +99,14 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         if self.shield.suspicious_path(path):
             return JSONResponse(status_code=404, content={"detail": "Resource not found"})
 
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > 10 * 1024 * 1024:
+                    return JSONResponse(status_code=413, content={"detail": "Request too large"})
+            except ValueError:
+                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length"})
+
         # API agent identities must have their own explicitly provisioned credential.
         # Human/admin access remains governed by the separate API/admin token layer.
         agent_id = request.headers.get("x-hc-agent-id")
@@ -130,13 +138,14 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         if cookies:
             response.raw_headers = [(name, value) for name, value in response.raw_headers if name.lower() != b"set-cookie"]
             for cookie in cookies:
-                lowered = cookie.lower()
-                hardened = cookie
-                if "secure" not in lowered:
-                    hardened += "; Secure"
-                if "httponly" not in lowered:
-                    hardened += "; HttpOnly"
-                if "samesite=" not in lowered:
-                    hardened += "; SameSite=Strict"
+                parts = [part.strip() for part in cookie.split(";")]
+                attributes = {part.split("=", 1)[0].lower() for part in parts[1:]}
+                if "secure" not in attributes:
+                    parts.append("Secure")
+                if "httponly" not in attributes:
+                    parts.append("HttpOnly")
+                if "samesite" not in attributes:
+                    parts.append("SameSite=Strict")
+                hardened = "; ".join(parts)
                 response.headers.append("set-cookie", hardened)
         return response
