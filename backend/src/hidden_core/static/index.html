@@ -28,6 +28,13 @@
 <header class="topbar"><div class="crumb">HIDDEN CORE <span>/</span> <b>OVERVIEW</b></div><div class="top-actions"><a class="btn" href="/admin" style="text-decoration:none">⚙ Administration</a><span class="system-state"><i></i> MONITORING ACTIVE</span><button class="btn" id="demo-toggle">◈ <span>Mode démo</span></button><button class="icon-btn" id="refresh" title="Actualiser">↻</button><div class="avatar">HC</div></div></header>
 <section class="page" id="overview">
   <div class="page-heading"><div><div class="eyebrow">AUTONOMOUS AI GOVERNANCE</div><h1>Security Control Center</h1><p>Supervision indépendante des agents IA, des autorisations et des flux d'exécution.</p></div><div class="heading-meta"><span class="live-dot"></span><span id="last-update">En attente des événements</span></div></div>
+  <article class="panel" id="api-auth-panel" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px;padding:14px 18px">
+    <label for="api-token" style="font-size:12px;color:#aab8ca">Jeton API (HC_API_TOKEN)</label>
+    <input id="api-token" type="password" autocomplete="current-password" placeholder="Jeton API" style="min-width:220px;flex:1">
+    <button class="btn" id="api-connect" type="button">Connecter</button>
+    <button class="btn" id="api-disconnect" type="button">Déconnecter</button>
+    <small id="api-auth-status" role="status">Authentification API requise pour les données réelles.</small>
+  </article>
   <div class="demo-banner" id="demo-banner" hidden><b>MODE DÉMONSTRATION</b><span>Les événements et métriques affichés sont fictifs. Désactive ce mode pour revenir aux données reçues par l'API.</span></div>
   <div class="metric-grid">
     <article class="metric-card"><div class="metric-top"><span>TRAITEMENTS OBSERVÉS</span><span class="metric-icon cyan">⌁</span></div><div class="metric-value" id="m-events">0</div><div class="metric-foot">Total des événements reçus</div></article>
