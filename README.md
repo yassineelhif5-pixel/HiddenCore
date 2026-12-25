@@ -103,3 +103,16 @@ pytest
 - No hidden access paths or undocumented backdoors.
 
 Passing unit tests is not a production security certification. See [SECURITY.md](SECURITY.md).
+
+
+## Independent deployment and API security
+
+HIDDEN CORE is intended to run separately from the workloads it protects, either on a dedicated private machine or in an isolated cloud account/subscription/project. Its collectors use read-only, resource-scoped permissions by default. This supports monitoring and risk analysis without granting HIDDEN CORE general production write access.
+
+Read-only monitoring and active enforcement are distinct: a read-only collector cannot block a production action. Where blocking or holding is required, deploy a narrowly scoped Policy Enforcement Point (PEP) at the protected resource boundary. The PEP verifies a short-lived signed decision before applying it.
+
+The target API security model is not "encrypted strings only": it combines TLS 1.3/mTLS, short-lived certificates, Ed25519 signed request envelopes, timestamp/expiry/nonce replay protection, HC-TRIAD independent verification, and resource-scoped authorization. AES-256-GCM is used for sensitive payload encryption where required. Static API keys, passwords in URLs, and secrets in source code are not acceptable production credentials.
+
+Deployment details, network boundaries, read-only roles, cloud topology, API cryptography, and production readiness requirements are documented in [Deployment Security Model](docs/DEPLOYMENT_SECURITY_MODEL.md). The three-identity protocol is described in [HC-TRIAD](docs/HC_TRIAD_SECURITY_PROTOCOL.md).
+
+**Current prototype warning:** the existing telemetry and risk API endpoints are not authenticated, histories are process-local, and production PEP enforcement and certificate lifecycle management are not implemented. Do not expose the prototype directly to the public internet.
