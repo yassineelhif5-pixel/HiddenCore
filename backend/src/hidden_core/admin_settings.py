@@ -18,10 +18,10 @@ _SECRET_REF = re.compile(r"^(env:[A-Z][A-Z0-9_]{1,127}|secret://[A-Za-z0-9._/-]{
 
 class ModelSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["openai", "azure_openai", "anthropic", "custom"] = "openai"
-    model_id: str = Field(default="not-configured", min_length=1, max_length=160)
+    provider: Literal["openrouter", "openai", "azure_openai", "anthropic", "custom"] = "openrouter"
+    model_id: str = Field(default="openrouter/free", min_length=1, max_length=160)
     base_url: str | None = Field(default=None, max_length=500)
-    api_key_ref: str | None = Field(default=None, max_length=220)
+    api_key_ref: str | None = Field(default="env:OPENROUTER_API_KEY", max_length=220)
 
     @field_validator("base_url")
     @classmethod
