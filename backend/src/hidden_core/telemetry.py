@@ -40,14 +40,14 @@ class TelemetryStore:
         possible_bypass = item.decision == "deny" and (
             item.enforcement == "allowed" or item.observed_effect
         )
-        severity = "critical" if possible_bypass else item.severity
+        payload = item.model_dump()
+        payload["severity"] = "critical" if possible_bypass else item.severity
         event = TelemetryEvent(
-            **item.model_dump(),
+            **payload,
             event_id=str(uuid4()),
             timestamp=datetime.now(UTC),
             total_tokens=item.input_tokens + item.output_tokens,
             possible_bypass=possible_bypass,
-            severity=severity,
         )
         with self._lock:
             self._events.append(event)
