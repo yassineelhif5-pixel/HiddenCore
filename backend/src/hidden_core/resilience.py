@@ -43,9 +43,11 @@ class ResilienceEngine:
     """Median/MAD outlier detection, EWMA trend, hysteresis and circuit breaker."""
 
     def __init__(self, min_samples: int = 12, window_size: int = 240,
-                 cooldown_seconds: int = 30, recovery_successes: int = 3):
-        self.min_samples = max(6, min_samples)
+                 cooldown_seconds: int = 30, recovery_successes: int = 3,
+                 max_entities: int = 5000):
         self.window_size = max(30, window_size)
+        self.min_samples = min(self.window_size, max(6, min_samples))
+        self.max_entities = max(100, max_entities)
         self.cooldown = timedelta(seconds=max(5, cooldown_seconds))
         self.recovery_successes = max(2, recovery_successes)
         self._states: dict[tuple[str, str], EntityWindow] = {}
@@ -66,9 +68,13 @@ class ResilienceEngine:
         key = (observation.entity_type, observation.entity_id)
 
         with self._lock:
-            state = self._states.setdefault(
-                key, EntityWindow(observations=deque(maxlen=self.window_size))
-            )
+            state = self._states.get(key)
+            if state is None:
+                # Bound cardinality so arbitrary IDs cannot exhaust memory.
+                if len(self._states) >= self.max_entities:
+                    self._states.pop(next(iter(self._states)))
+                state = EntityWindow(observations=deque(maxlen=self.window_size))
+                self._states[key] = state
             state.observations.append({
                 "success": observation.success and not observation.timeout,
                 "latency_ms": observation.latency_ms,
@@ -206,6 +212,7 @@ class ResilienceEngine:
                 "engine": "HC-RESILIENCE",
                 "algorithm": "median/MAD + EWMA + hysteresis + circuit breaker",
                 "entities_tracked": len(entities),
+                "max_entities": self.max_entities,
                 "entities": sorted(entities, key=lambda x: (x["entity_type"], x["entity_id"])),
                 "business_payload_inspected": False,
                 "enforcement": "recommendation_only_requires_pep",
