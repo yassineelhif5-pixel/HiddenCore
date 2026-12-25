@@ -75,6 +75,9 @@ class ShieldHiddenCore:
     @staticmethod
     def validate_agent(agent_id: str, authorization: str) -> bool:
         credentials = _agent_credentials()
+        blocked = {item.strip() for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",") if item.strip()}
+        if agent_id in blocked:
+            return False
         expected = credentials.get(agent_id)
         if not expected:
             return False
@@ -135,7 +138,18 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        response.headers["Cache-Control"] = "no-store" if path.startswith("/v1/") else "private, no-cache"
+        if path.startswith("/v1/"):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+        elif path.startswith("/assets/"):
+            try:
+                ttl = max(0, min(86400, int(os.getenv("HC_BROWSER_CACHE_TTL_SECONDS", "300"))))
+            except ValueError:
+                ttl = 300
+            response.headers["Cache-Control"] = f"private, max-age={ttl}, must-revalidate"
+        else:
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+            response.headers["Pragma"] = "no-cache"
         response.headers["X-HC-Shield"] = "active"
 
         # Harden cookies set by the application; never expose cookie values in logs.
