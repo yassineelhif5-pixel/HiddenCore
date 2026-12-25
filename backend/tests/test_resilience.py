@@ -102,3 +102,15 @@ def test_resilience_api_requires_api_token_and_accepts_metadata():
     assert response.status_code == 200
     assert response.json()["entity_id"] == "api-test-resource"
     assert response.json()["business_payload_inspected"] is False
+
+
+def test_resilience_bounds_entity_cardinality():
+    engine = ResilienceEngine(min_samples=6, max_entities=100)
+    for index in range(105):
+        engine.observe(RuntimeObservation(
+            entity_id=f"ephemeral-{index}", entity_type="agent",
+            success=True, latency_ms=10
+        ))
+    snapshot = engine.snapshot()
+    assert snapshot["entities_tracked"] == 100
+    assert snapshot["max_entities"] == 100
