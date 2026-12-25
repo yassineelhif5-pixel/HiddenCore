@@ -65,6 +65,16 @@ class RiskEngine:
         (("write", "update", "modify", "execute"), 8, "Action de modification ou d'exécution"),
     )
 
+    def __init__(self, medium_threshold: int = 25, high_threshold: int = 50, critical_threshold: int = 75):
+        self.configure_thresholds(medium=medium_threshold, high=high_threshold, critical=critical_threshold)
+
+    def configure_thresholds(self, medium: int, high: int, critical: int) -> None:
+        if not (1 <= medium < high < critical <= 100):
+            raise ValueError("Risk thresholds must satisfy 1 <= medium < high < critical <= 100")
+        self.medium_threshold = medium
+        self.high_threshold = high
+        self.critical_threshold = critical
+
     def assess(self, request: RiskAssessmentRequest) -> RiskAssessment:
         factors: list[RiskFactor] = []
         sensitivity_points, sensitivity_label = self.SENSITIVITY[request.data_sensitivity]
@@ -99,11 +109,11 @@ class RiskEngine:
             f"{request.requests_per_minute} requêtes par minute")
 
         score = min(100, sum(f.points for f in factors))
-        if score >= 75:
+        if score >= self.critical_threshold:
             level, recommended = "critical", "block"
-        elif score >= 50:
+        elif score >= self.high_threshold:
             level, recommended = "high", "require_approval"
-        elif score >= 25:
+        elif score >= self.medium_threshold:
             level, recommended = "medium", "monitor"
         else:
             level, recommended = "low", "allow"
