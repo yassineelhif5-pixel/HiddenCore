@@ -82,3 +82,8 @@ The monitoring connector and enforcement PEP are separate identities. A compromi
 ## Prototype status
 
 The current repository is an experimental FastAPI prototype. Its telemetry and risk endpoints are not yet authenticated, the history is process-local, and no production PEP or certificate lifecycle is implemented. Do not expose the current prototype to the public internet or treat its read-only design documentation as an implemented security boundary.
+
+
+## API authentication baseline
+
+The prototype now requires a dedicated `HC_API_TOKEN` bearer token for every `/v1/*` endpoint except `/v1/admin/*`; administration endpoints require the separate `HC_ADMIN_TOKEN`. Missing configuration fails closed (HTTP 503), and invalid credentials return HTTP 401. Keep both tokens unique, high entropy, injected from a secret manager, and restricted to private network access. This shared-token baseline is not a replacement for the target HC-TRIAD design: production still requires workload-specific mTLS identities, signed request envelopes, replay protection, resource-scoped authorization, tenant isolation, and a trusted PEP.
