@@ -101,3 +101,35 @@ def test_api_routes_require_api_token(monkeypatch):
 def test_api_routes_fail_closed_without_api_token(monkeypatch):
     monkeypatch.delenv("HC_API_TOKEN", raising=False)
     assert client.get("/v1/risk/summary").status_code == 503
+
+
+def test_openrouter_key_validation_requires_server_key(monkeypatch):
+    monkeypatch.setenv("HC_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    response = client.post(
+        "/v1/admin/openrouter/test",
+        headers={"Authorization": "Bearer test-admin-token"},
+    )
+    assert response.status_code == 503
+    assert "OPENROUTER_API_KEY" in response.json()["detail"]
+
+
+def test_openrouter_key_validation_calls_metadata_endpoint(monkeypatch):
+    import httpx
+
+    monkeypatch.setenv("HC_ADMIN_TOKEN", "test-admin-token")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-v1-" + "a" * 64)
+
+    def fake_get(url, headers, timeout):
+        assert url == "https://openrouter.ai/api/v1/key"
+        assert headers["Authorization"].startswith("Bearer sk-or-v1-")
+        return httpx.Response(200, json={"data": {"label": "hc-test", "usage": 0.1, "limit": 5, "limit_remaining": 4.9, "limit_reset": "monthly"}})
+
+    monkeypatch.setattr("hidden_core.main.httpx.get", fake_get)
+    response = client.post(
+        "/v1/admin/openrouter/test",
+        headers={"Authorization": "Bearer test-admin-token"},
+    )
+    assert response.status_code == 200
+    assert response.json()["valid"] is True
+    assert response.json()["limit_remaining"] == 4.9
