@@ -20,3 +20,14 @@ connect=async function(){await previousConnect();if(!$("console").hidden){try{aw
 
 $("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadFreePool().catch(e=>{$("freepool-status").textContent=e.message;});},0);});
 if(token){loadFreePool().catch(e=>{$("freepool-status").textContent=e.message;});}
+
+
+async function loadShield(){
+ const d=await api("/v1/admin/shield");
+ $("shield-active").textContent=d.active?"ACTIVE":"INACTIVE";
+ $("shield-agents").textContent=number(d.provisioned_agent_count);
+ $("shield-rate").textContent=number(d.rate_limit)+" / "+number(d.window_seconds)+" s";
+ $("shield-checks").textContent="Contrôles actifs : "+d.checks.join(" · ")+". Inspection du contenu métier : "+(d.content_inspection?"activée":"désactivée")+".";
+}
+const connectWithShield=connect;
+connect=async function(){await connectWithShield();if(!$("console").hidden){try{await loadShield();}catch(e){$("shield-checks").textContent=e.message;}}};
