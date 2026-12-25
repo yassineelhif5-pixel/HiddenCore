@@ -47,15 +47,20 @@ def _agent_credentials() -> dict[str, str]:
 class ShieldHiddenCore:
     """Small in-process guard for suspicious requests and per-agent credentials."""
 
-    def __init__(self, limit: int = 120, window_seconds: int = 60) -> None:
+    def __init__(
+        self, limit: int = 120, window_seconds: int = 60, max_rate_keys: int = 10000
+    ) -> None:
         self.limit = limit
         self.window_seconds = window_seconds
+        self.max_rate_keys = max(100, max_rate_keys)
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
     def allow_rate(self, key: str, now: float | None = None) -> bool:
         instant = time.monotonic() if now is None else now
         with self._lock:
+            if key not in self._hits and len(self._hits) >= self.max_rate_keys:
+                self._hits.pop(next(iter(self._hits)))
             hits = self._hits[key]
             while hits and instant - hits[0] >= self.window_seconds:
                 hits.popleft()
