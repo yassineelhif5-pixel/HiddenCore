@@ -127,6 +127,10 @@ Install optional integrations from backend with pip install -e '.[dev,redis,mcp]
 **Security status:** all `/v1/*` API routes except `/v1/admin/*` require `HC_API_TOKEN`; administration routes require the separate `HC_ADMIN_TOKEN`. Both are shared bearer tokens for this prototype, not OIDC/MFA, tenant isolation or mTLS. Missing tokens fail closed. Several journals remain process-local. Do not expose it to untrusted networks.
 
 
+## OpenRouter free inference
+
+OpenRouter is the default model provider. Set `OPENROUTER_API_KEY` in the local `.env` file (create a private key at https://openrouter.ai/keys) and keep the key out of source control. The default model is `openrouter/free`, which automatically selects an available free model. The OpenRouter endpoint is `https://openrouter.ai/api/v1`; HIDDEN CORE never stores the raw key in its settings file. Free models have provider-dependent availability and rate limits; do not assume production-grade uptime. See [OpenRouter free models](https://openrouter.ai/collections/free-models).
+
 ## Web administration console
 
 Open `/admin` for the protected administration interface. It displays telemetry, risk and alert statistics and lets an administrator declare the target AI provider/model, database engine, Redis backend and risk thresholds. Configure `HC_ADMIN_TOKEN` through a server-side secret manager before use; the admin API fails closed when it is absent. Set `HC_SETTINGS_PATH` to a persistent writable volume (Docker Compose provisions `hidden-core-settings`). Only secret references such as `env:HC_LLM_API_KEY` or `secret://llm/api-key` can be stored; raw API keys, passwords and connection strings are rejected.
