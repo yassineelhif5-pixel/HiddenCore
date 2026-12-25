@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from hidden_core.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"Authorization": "Bearer test-api-token"})
 
 def test_optimizer_api_returns_recommendation_only():
     response = client.post("/v1/optimizer/recommend", json={
