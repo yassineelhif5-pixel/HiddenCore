@@ -13,18 +13,24 @@
 - [x] Potential policy-bypass correlation (decision vs enforcement)
 - [x] Input/output token and reported-cost counters
 - [x] Clearly labelled synthetic demo mode
+- [x] Risk score, level, recommendation and factor breakdown display
 - [ ] Durable event storage and retention
 - [ ] Authenticated telemetry ingestion and tenant isolation
 - [ ] Per-agent and per-model usage breakdowns
 
-## 0.3 HC-GUARD
-- [ ] Versioned policy schema and administration
-- [ ] Authenticated workload identities (OIDC)
-- [ ] Decision API with request IDs and expiry
-- [ ] Enforcement adapters for tool calls and document APIs
-- [ ] Rate limiting and approval workflow for critical actions
+## 0.3 HC-RISK ENGINE
+- [x] Explainable deterministic scoring (0–100)
+- [x] Sensitivity, privilege, action, external destination and irreversibility factors
+- [x] Bulk operation, anomaly and request-rate signals
+- [x] Risk history and summary endpoints
+- [ ] Calibrate weights and thresholds against real workload baselines
+- [ ] Time-windowed anomaly detection and agent behavior profiles
+- [ ] Risk policies per tenant, application and data classification
+- [ ] Approval workflow and PEP enforcement for high/critical recommendations
 
-## 0.4 HC-AI / HC-SHIELD
+## 0.4 HC-GUARD / HC-AI / HC-SHIELD
+- [ ] Versioned policy schema and administration
+- [ ] Authenticated workload identities (OIDC/mTLS)
 - [ ] Agent tool-call policy adapter
 - [ ] RAG retrieval authorization propagation
 - [ ] Document classification, export controls, redaction
