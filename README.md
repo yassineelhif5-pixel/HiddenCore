@@ -173,3 +173,18 @@ docker compose up --build -d
 Open `https://<HC_PUBLIC_HOST>:8443/`. The Caddy authentication prompt is the outer access layer; the administration page and API retain their own token checks. There is deliberately no HTTP listener or automatic self-signed certificate fallback. If the certificate/key, DNS name, or gateway credentials are missing or invalid, the secure gateway does not start. Configure firewall rules to allow only the intended clients to reach TCP/8443. Certificate renewal and replacement are an operator/CA responsibility; reload or recreate the gateway after replacing the mounted files.
 
 For production, prefer an enterprise identity-aware access gateway or OIDC/MFA integration in front of HIDDEN CORE. Caddy Basic Authentication is an initial authenticated perimeter, not a substitute for centralized identity lifecycle, MFA, per-user roles, or audit attribution. Do not expose the FastAPI container directly.
+
+
+## ShieldHiddenCore — application and agent protection
+
+ShieldHiddenCore is an HTTP perimeter guard activated on the FastAPI application. It rejects suspicious traversal and common scanner paths, rejects unsupported HTTP methods, applies a sliding-window request limit (120 requests per 60 seconds per authorization identity; unauthenticated traffic is keyed by peer address), validates explicitly identified agents against unique server-side credentials, and adds browser security headers. Any application cookie emitted in the future is hardened with Secure, HttpOnly and SameSite=Strict attributes. API responses are marked no-store.
+
+Provision agent credentials in the server environment using `HC_AGENT_TOKENS` as a JSON object mapping agent IDs to independent long random tokens. Example local `.env` value (replace with unique secrets):
+
+```dotenv
+HC_AGENT_TOKENS={"agent-finance":"replace-with-a-long-random-secret","agent-support":"replace-with-another-long-random-secret"}
+```
+
+Agent requests must send both headers: `X-HC-Agent-ID: agent-finance` and `Authorization: Bearer <that-agent-token>`. Unprovisioned IDs or invalid per-agent tokens receive HTTP 403. Requests without `X-HC-Agent-ID` continue to use the separate `HC_API_TOKEN` / `HC_ADMIN_TOKEN` controls. Do not reuse one token across agents. Rotate credentials by changing the server-side mapping and restarting the service. The administrator can inspect non-secret Shield status at `/v1/admin/shield` and in the Administration page.
+
+ShieldHiddenCore evaluates transport metadata only. It does not inspect prompts, documents, RAG context, database records, business payloads, or cookie values. Rate limiting is currently in-process and therefore not shared across multiple workers or replicas; use a shared gateway/WAF or distributed limiter before scaling horizontally. The 120/60 default is a baseline to tune against measured workload. This module is an additional application guard, not a replacement for TLS, the authenticated gateway, upstream WAF, identity provider, or a trusted PEP at protected resource boundaries.
