@@ -47,7 +47,10 @@ def apply_runtime_settings(settings: AdminSettings) -> None:
     else:
         redis_url = _resolve_env_secret(settings.cache.redis_secret_ref)
         candidate_cache = RedisCache(redis_url)
-        candidate_cache.client.ping()
+        try:
+            candidate_cache.client.ping()
+        except Exception as exc:
+            raise RuntimeError("Redis backend is not reachable") from exc
     shared_cache = candidate_cache
     risk_engine.configure_thresholds(
         medium=settings.risk.medium_threshold,
