@@ -5,7 +5,6 @@ prompts, RAG context, documents, database content or other business payloads.
 """
 from __future__ import annotations
 
-import hashlib
 import hmac
 import json
 import os
@@ -121,7 +120,9 @@ class ShieldMiddleware(BaseHTTPMiddleware):
                 return JSONResponse(status_code=403, content={"detail": "Agent is not authorized"})
 
         authorization = request.headers.get("authorization", "")
-        rate_identity = hashlib.sha256(authorization.encode("utf-8")).hexdigest() if authorization else (request.client.host if request.client else "unknown")
+        # Do not key buckets by arbitrary bearer values: attackers could force unbounded state.
+        # Approved agents get individual buckets; other traffic shares the gateway peer bucket.
+        rate_identity = "agent:" + agent_id if agent_id else (request.client.host if request.client else "unknown")
         if not self.shield.allow_rate(rate_identity):
             return JSONResponse(
                 status_code=429,
