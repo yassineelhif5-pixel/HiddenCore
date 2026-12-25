@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e '.[dev]'
+      - run: pip install -e '.[dev,redis,mcp]'
+      - run: python -c "import hidden_core.mcp_server; from hidden_core.cache import RedisCache"
       - run: ruff check src tests
       - run: pytest -q
