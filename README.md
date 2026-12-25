@@ -220,3 +220,23 @@ Endpoints:
 - `GET /v1/admin/resilience` — inspect tracked entities and breaker states (administrator token required).
 
 **Safety boundary:** HC-RESILIENCE is a detector and decision-support engine, not a magic guarantee against every failure. Its recommendations become effective only when a trusted PEP, scheduler, service mesh or gateway enforces throttling, failover or quarantine. It does not kill processes, revoke agent credentials or redirect traffic by itself. Observations must come from trusted runtime adapters. The engine reads technical metadata only and never inspects prompts, documents, RAG results or business payloads. Its state is currently in-memory and process-local; multi-replica production deployments need a shared state backend and distributed coordination.
+
+
+## Agent skills: /ghost and /switch
+
+Two portable Agent Skills are provided under `skills/`, with Claude Code slash-command entry points under `.claude/commands/`:
+
+- `/ghost`: read-only dry-run and impact analysis. It must not write files, change runtime state, deploy, execute workloads or claim enforcement. Results are marked simulated.
+- `/switch`: policy-aware model/provider/resource failover preflight. It checks configured targets, adapter availability, quality, latency, region, quota, HC-RISK and HC-RESILIENCE. It produces a plan and rollback path; it does not perform a live switch where no supported adapter/PEP exists.
+
+These are agent instructions, not a new runtime or a way to bypass controls.
+
+## CI, security and container workflows
+
+GitHub Actions now provides:
+- `.github/workflows/ci.yml`: Ruff, complete pytest suite and optional MCP/Redis import checks on Python 3.12 and 3.13; Compose validation and API image build.
+- `.github/workflows/security.yml`: dependency vulnerability audit and Bandit static analysis on pushes, pull requests and weekly schedule.
+- `.github/workflows/codeql.yml`: scheduled and change-triggered CodeQL analysis for Python.
+- `.github/workflows/publish-container.yml`: GHCR image publication only on a `v*` tag or explicit manual workflow dispatch.
+
+Container publication is not triggered by ordinary branch pushes. A tag/release is an explicit publishing event.
