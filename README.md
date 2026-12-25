@@ -144,3 +144,32 @@ Open `/admin` for the protected administration interface. It displays telemetry,
 **Configuration scope:** memory/Redis cache selection (Redis via an `env:` secret reference and connection ping) and HC-RISK thresholds are applied at runtime and restored at startup. Model provider/model and database engine/pool settings are persisted declarations only: provider execution and durable SQL adapters are not yet implemented. `secret://` references require a cloud secret-manager adapter. Keep the service on a trusted private network.
 
 See [Admin Console documentation](docs/ADMIN_CONSOLE.md).
+
+
+## Secure-by-default HTTPS deployment
+
+The Docker Compose deployment exposes the application **only through the Caddy HTTPS gateway** on port `8443`. FastAPI remains on the private Docker network at port `8000` and is not published on the host. Caddy requires a certificate and private key mounted from the local `certs/` directory and protects every page and API route with an authentication layer before proxying requests. The existing `HC_ADMIN_TOKEN` and `HC_API_TOKEN` remain separate application-level controls.
+
+### Trusted certificate installation
+
+Use a certificate issued by a publicly trusted CA or by your organization's trusted enterprise CA. The certificate must contain the exact DNS name configured in `HC_PUBLIC_HOST` in its Subject Alternative Name (SAN). Put the full certificate chain in `certs/fullchain.pem` and the matching private key in `certs/privkey.pem`. Keep the private key readable only by the deployment administrator; the `certs/` directory and private-key formats are ignored by Git.
+
+```bash
+cp .env.example .env
+mkdir -p certs
+# Install the CA-issued certificate chain and matching private key:
+# certs/fullchain.pem
+# certs/privkey.pem
+
+# Generate a bcrypt password hash (do not put the plaintext password in .env):
+docker run --rm caddy:2.10-alpine caddy hash-password --plaintext 'USE-A-LONG-UNIQUE-PASSWORD'
+# Put the returned hash in HC_ACCESS_PASSWORD_HASH in .env.
+# Set HC_PUBLIC_HOST to the certificate DNS name.
+# Set independent random values for HC_ADMIN_TOKEN and HC_API_TOKEN.
+
+docker compose up --build -d
+```
+
+Open `https://<HC_PUBLIC_HOST>:8443/`. The Caddy authentication prompt is the outer access layer; the administration page and API retain their own token checks. There is deliberately no HTTP listener or automatic self-signed certificate fallback. If the certificate/key, DNS name, or gateway credentials are missing or invalid, the secure gateway does not start. Configure firewall rules to allow only the intended clients to reach TCP/8443. Certificate renewal and replacement are an operator/CA responsibility; reload or recreate the gateway after replacing the mounted files.
+
+For production, prefer an enterprise identity-aware access gateway or OIDC/MFA integration in front of HIDDEN CORE. Caddy Basic Authentication is an initial authenticated perimeter, not a substitute for centralized identity lifecycle, MFA, per-user roles, or audit attribution. Do not expose the FastAPI container directly.
