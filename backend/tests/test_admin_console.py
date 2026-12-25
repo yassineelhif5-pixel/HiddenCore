@@ -133,3 +133,32 @@ def test_openrouter_key_validation_calls_metadata_endpoint(monkeypatch):
     assert response.status_code == 200
     assert response.json()["valid"] is True
     assert response.json()["limit_remaining"] == 4.9
+
+
+def test_freepool_filters_only_public_free_models(monkeypatch):
+    import httpx
+    from hidden_core.freepool import FreePool
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            assert url == "https://openrouter.ai/api/v1/models"
+            return httpx.Response(200, json={"data": [
+                {"id": "vendor/free-model:free", "name": "Free model", "pricing": {"prompt": "0", "completion": "0"}},
+                {"id": "vendor/paid-model", "name": "Paid model", "pricing": {"prompt": "0.1", "completion": "0.2"}},
+            ]})
+
+    monkeypatch.setattr("hidden_core.freepool.httpx.AsyncClient", lambda timeout: FakeClient())
+
+    import asyncio
+    pool = FreePool()
+    result = asyncio.run(pool.refresh())
+    assert result["count"] == 1
+    assert result["models"][0]["id"] == "vendor/free-model:free"
+    assert result["refresh_interval_seconds"] == 1800
+    assert result["credential_harvesting"] is False
