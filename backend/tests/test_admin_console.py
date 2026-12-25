@@ -162,3 +162,10 @@ def test_freepool_filters_only_public_free_models(monkeypatch):
     assert result["models"][0]["id"] == "vendor/free-model:free"
     assert result["refresh_interval_seconds"] == 1800
     assert result["credential_harvesting"] is False
+
+
+def test_freepool_html_page_is_served():
+    response = client.get("/freepool")
+    assert response.status_code == 200
+    assert "HC-FREEPOOL" in response.text
+    assert "/v1/admin/freepool" in response.text
