@@ -99,6 +99,10 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         if self.shield.suspicious_path(path):
             return JSONResponse(status_code=404, content={"detail": "Resource not found"})
 
+        cookie_header = request.headers.get("cookie", "")
+        if len(cookie_header) > 8192:
+            return JSONResponse(status_code=431, content={"detail": "Cookie header too large"})
+
         content_length = request.headers.get("content-length")
         if content_length:
             try:
