@@ -116,3 +116,12 @@ The target API security model is not "encrypted strings only": it combines TLS 1
 Deployment details, network boundaries, read-only roles, cloud topology, API cryptography, and production readiness requirements are documented in [Deployment Security Model](docs/DEPLOYMENT_SECURITY_MODEL.md). The three-identity protocol is described in [HC-TRIAD](docs/HC_TRIAD_SECURITY_PROTOCOL.md).
 
 **Current prototype warning:** the existing telemetry and risk API endpoints are not authenticated, histories are process-local, and production PEP enforcement and certificate lifecycle management are not implemented. Do not expose the prototype directly to the public internet.
+
+
+## Extended modules
+
+This branch adds HC-SHARED-CACHE (TTL memory/optional Redis), HC-ALERT (HTTPS webhooks, SMTP and SMS provider bridge), HC-DATA (allowlisted technical metadata sources), HC-OPTIMIZER (model-cost recommendations) and optional HC-MCP stdio tools.
+
+Install optional integrations from backend with pip install -e '.[dev,redis,mcp]'. Run MCP using hidden-core-mcp. Configure notification providers using the HC_ALERT_* and HC_SMTP_* environment variables. See docs/HC_MODULES_AND_INTEGRATIONS.md.
+
+**Production warning:** this remains an experimental prototype. APIs are unauthenticated and several stores are process-local. Do not expose it to untrusted networks.
