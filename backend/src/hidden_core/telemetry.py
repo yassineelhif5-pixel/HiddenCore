@@ -58,7 +58,7 @@ class TelemetryStore:
 
     def list_events(self, limit: int = 100) -> list[TelemetryEvent]:
         with self._lock:
-            return list(reversed(self._events[-limit:]))
+            return list(reversed(list(self._events)[-limit:]))
 
     def summary(self) -> dict[str, int | float]:
         with self._lock:
