@@ -3,7 +3,7 @@ import re,threading
 from datetime import UTC,datetime
 from typing import Literal
 from uuid import uuid4
-from pydantic import BaseModel,Field
+from pydantic import BaseModel,Field,field_validator
 IDENTIFIER=re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")
 class DataSourceConfig(BaseModel):
     source_id:str=Field(min_length=1,max_length=100,pattern=r"^[A-Za-z0-9._-]+$")
@@ -12,6 +12,15 @@ class DataSourceConfig(BaseModel):
     environment:str="unknown"; credential_reference:str=Field(min_length=1,max_length=200)
     approved_views:list[str]=Field(default_factory=list,max_length=50)
     approved_fields:list[str]=Field(default_factory=list,max_length=100)
+
+    @field_validator("credential_reference")
+    @classmethod
+    def validate_credential_reference(cls, value):
+        if not (re.fullmatch(r"env:[A-Z][A-Z0-9_]{1,127}", value)
+                or re.fullmatch(r"secret://[A-Za-z0-9._/-]{1,180}", value)):
+            raise ValueError("Use env:VARIABLE_NAME or secret://path; never store raw credentials")
+        return value
+
     def validate_identifiers(self):
         if any(not IDENTIFIER.fullmatch(x) for x in self.approved_views+self.approved_fields):
             raise ValueError("Unsafe database identifier")
