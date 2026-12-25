@@ -1,13 +1,17 @@
-from fastapi import FastAPI
+from pathlib import Path
+
+from fastapi import FastAPI, Query
+from fastapi.staticfiles import StaticFiles
 
 from hidden_core.audit import AuditChain
 from hidden_core.models import EvaluationRequest, EvaluationResult
 from hidden_core.policy import PolicyEngine
+from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 
 app = FastAPI(
     title="HIDDEN CORE",
-    version="0.1.0",
-    description="Experimental independent control layer",
+    version="0.2.0",
+    description="Experimental independent security and control layer",
 )
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
@@ -32,7 +36,33 @@ def evaluate_policy(request: EvaluationRequest) -> EvaluationResult:
         resource=request.resource,
         decision=decision,
     )
+    telemetry_store.ingest(
+        TelemetryEventIn(
+            agent_id=request.subject,
+            action=request.action,
+            resource=request.resource,
+            decision=decision,
+            enforcement="not_observed",
+            details=reason,
+        )
+    )
     return EvaluationResult(decision=decision, reason=reason, policy_id=policy_id)
+
+
+@app.post("/v1/telemetry/events")
+def ingest_telemetry(event: TelemetryEventIn) -> dict[str, object]:
+    """Accept an event from a trusted runtime adapter or LLM usage collector."""
+    return telemetry_store.ingest(event).model_dump(mode="json")
+
+
+@app.get("/v1/telemetry/events")
+def list_telemetry_events(limit: int = Query(default=100, ge=1, le=1000)) -> list[dict[str, object]]:
+    return [event.model_dump(mode="json") for event in telemetry_store.list_events(limit)]
+
+
+@app.get("/v1/telemetry/summary")
+def telemetry_summary() -> dict[str, int | float]:
+    return telemetry_store.summary()
 
 
 @app.get("/v1/audit/verify")
@@ -43,3 +73,8 @@ def verify_audit() -> dict[str, bool]:
 @app.get("/v1/audit/events")
 def audit_events() -> list[dict[str, object]]:
     return audit_chain.list_events()
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+if STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="dashboard")
