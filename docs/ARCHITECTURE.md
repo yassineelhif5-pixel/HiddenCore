@@ -46,3 +46,11 @@ Sensitive operations are designed to use HC-TRIAD: Identity A authenticates the 
 Cryptographic baseline: TLS 1.3 with mTLS, Ed25519 signatures with separate keys, AES-256-GCM for authenticated encryption, HKDF-SHA-256 for context-separated key derivation, Argon2id for password hashing through an identity provider, and SHA-256 hash chaining with signed checkpoints in immutable storage. Keys belong in KMS/HSM; secrets never belong in source control or logs. See [HC-TRIAD Security Protocol](HC_TRIAD_SECURITY_PROTOCOL.md) for the complete algorithm, operational rules, and implementation gaps.
 
 HC-TRIAD is currently a target design, not an implemented production authentication system. The existing prototype does not yet provide certificate lifecycle management, KMS/HSM integration, persistent anti-replay storage, independent verifier deployment, or enforced PEP integration.
+
+## Deployment and API trust boundary
+
+HIDDEN CORE is deployed independently on a dedicated private machine or in an isolated cloud account/subscription/project. Monitoring connectors use read-only, resource-scoped identities by default. Active blocking is delegated to a narrowly scoped PEP at the protected resource boundary; read-only monitoring alone cannot block a production operation.
+
+API access uses TLS 1.3/mTLS, short-lived client certificates, Ed25519-signed request envelopes, expiry and nonce replay protection, independent HC-TRIAD verification, and resource-scoped authorization. Encryption alone is not authentication. Public unauthenticated API exposure and static shared API keys are prohibited by the target design.
+
+See [Deployment Security Model](DEPLOYMENT_SECURITY_MODEL.md) for private/cloud topologies, network rules, read-only collection, API exposure, and production readiness criteria.
