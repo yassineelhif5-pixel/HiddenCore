@@ -5,6 +5,8 @@ prompts, RAG context, documents, database content or other business payloads.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -77,7 +79,7 @@ class ShieldHiddenCore:
         expected = credentials.get(agent_id)
         if not expected:
             return False
-        return authorization.startswith("Bearer ") and __import__("hmac").compare_digest(
+        return authorization.startswith("Bearer ") and hmac.compare_digest(
             authorization[7:], expected
         )
 
@@ -106,8 +108,9 @@ class ShieldMiddleware(BaseHTTPMiddleware):
             if not self.shield.validate_agent(agent_id, request.headers.get("authorization", "")):
                 return JSONResponse(status_code=403, content={"detail": "Agent is not authorized"})
 
-        client_host = request.client.host if request.client else "unknown"
-        if not self.shield.allow_rate(client_host):
+        authorization = request.headers.get("authorization", "")
+        rate_identity = hashlib.sha256(authorization.encode("utf-8")).hexdigest() if authorization else (request.client.host if request.client else "unknown")
+        if not self.shield.allow_rate(rate_identity):
             return JSONResponse(
                 status_code=429,
                 headers={"Retry-After": str(self.shield.window_seconds)},
@@ -123,13 +126,17 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         response.headers["X-HC-Shield"] = "active"
 
         # Harden cookies set by the application; never expose cookie values in logs.
-        for cookie in response.headers.getlist("set-cookie"):
-            hardened = cookie
-            if "secure" not in cookie.lower():
-                hardened += "; Secure"
-            if "httponly" not in cookie.lower():
-                hardened += "; HttpOnly"
-            if "samesite=" not in cookie.lower():
-                hardened += "; SameSite=Strict"
-            response.headers.append("set-cookie", hardened)
+        cookies = response.headers.getlist("set-cookie")
+        if cookies:
+            response.raw_headers = [(name, value) for name, value in response.raw_headers if name.lower() != b"set-cookie"]
+            for cookie in cookies:
+                lowered = cookie.lower()
+                hardened = cookie
+                if "secure" not in lowered:
+                    hardened += "; Secure"
+                if "httponly" not in lowered:
+                    hardened += "; HttpOnly"
+                if "samesite=" not in lowered:
+                    hardened += "; SameSite=Strict"
+                response.headers.append("set-cookie", hardened)
         return response
