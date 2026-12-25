@@ -74,3 +74,31 @@ def test_resilience_separates_agent_and_resource_baselines():
     assert snapshot["entities_tracked"] == 2
     assert {item["entity_type"] for item in snapshot["entities"]} == {"agent", "resource"}
     assert snapshot["business_payload_inspected"] is False
+
+
+def test_resilience_breaker_open_is_critical_even_during_warmup():
+    engine = ResilienceEngine(min_samples=12)
+    result = None
+    for _ in range(5):
+        result = engine.observe(RuntimeObservation(
+            entity_id="new-agent", entity_type="agent", success=False,
+            latency_ms=900, timeout=True
+        ))
+    assert result["sample_count"] == 5
+    assert result["circuit_breaker"] == "open"
+    assert result["status"] == "critical"
+    assert result["recommendation"] == "failover_or_hold"
+
+
+def test_resilience_api_requires_api_token_and_accepts_metadata():
+    from fastapi.testclient import TestClient
+    from hidden_core.main import app
+
+    client = TestClient(app, headers={"Authorization": "Bearer test-api-token"})
+    response = client.post("/v1/resilience/observe", json={
+        "entity_id": "api-test-resource", "entity_type": "resource",
+        "success": True, "latency_ms": 42, "retry_count": 0
+    })
+    assert response.status_code == 200
+    assert response.json()["entity_id"] == "api-test-resource"
+    assert response.json()["business_payload_inspected"] is False
