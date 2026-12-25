@@ -13,6 +13,7 @@
     <a href="/" class="nav">← Retour au dashboard</a>
     <a href="#stats" class="nav active">Vue d'ensemble</a>
     <a href="#model" class="nav">Fournisseur IA</a>
+    <a href="#freepool" class="nav">HC-FREEPOOL</a>
     <a href="#database" class="nav">Base de données</a>
     <a href="#cache" class="nav">Cache</a>
     <a href="#risk" class="nav">Paramètres de risque</a>
@@ -49,6 +50,12 @@
             <label class="wide">URL de base HTTPS (facultatif)<input id="base-url" type="url" placeholder="https://api.example.com/v1"></label>
             <label class="wide">Référence du secret API<input id="api-key-ref" placeholder="env:OPENROUTER_API_KEY"><small>Seule la référence est stockée. La valeur du secret n'est jamais affichée ni envoyée depuis le navigateur.</small></label><div class="wide"><button type="button" id="test-openrouter" class="secondary">Tester la clé OpenRouter</button> <span id="openrouter-status" role="status"></span></div>
           </div>
+        </section>
+        <section id="freepool" class="section panel">
+          <small>HC-FREEPOOL / MODEL DISCOVERY</small><h2>Catalogue des modèles gratuits</h2>
+          <p>Actualisation automatique toutes les 30 minutes depuis le catalogue public OpenRouter. Aucun secret tiers n'est extrait ou recherché.</p>
+          <div class="section-head"><span id="freepool-status">Chargement du catalogue…</span><button type="button" id="freepool-refresh" class="secondary">Actualiser maintenant</button></div>
+          <div id="freepool-models" class="status-grid"></div>
         </section>
         <section id="database" class="section panel">
           <small>PERSISTENCE</small><h2>Base de données</h2>
