@@ -75,13 +75,14 @@ class ResilienceEngine:
                     self._states.pop(next(iter(self._states)))
                 state = EntityWindow(observations=deque(maxlen=self.window_size))
                 self._states[key] = state
-            state.observations.append({
+            current_sample = {
                 "success": observation.success and not observation.timeout,
                 "latency_ms": observation.latency_ms,
                 "retry_count": observation.retry_count,
                 "queue_depth": observation.queue_depth,
                 "capacity": observation.capacity,
-            })
+            }
+            state.observations.append(current_sample)
             if observation.success and not observation.timeout:
                 state.consecutive_failures = 0
                 if state.breaker_state == "half_open":
@@ -120,6 +121,7 @@ class ResilienceEngine:
             score = round(self._clamp(score), 1)
             enough_data = sample_count >= self.min_samples
 
+            recovered = False
             if (state.breaker_state == "open" and state.opened_at
                     and now - state.opened_at >= self.cooldown):
                 state.breaker_state = "half_open"
@@ -135,8 +137,25 @@ class ResilienceEngine:
                     state.breaker_state = "closed"
                     state.opened_at = None
                     state.last_transition = now
+                    # Discard stale pre-recovery failures so they cannot immediately
+                    # retrip the breaker after successful half-open probes.
+                    state.observations.clear()
+                    state.observations.append(current_sample)
+                    samples = [current_sample]
+                    error_rate = 0.0
+                    baseline = None
+                    mad = 0.0
+                    latency_ratio = 1.0
+                    robust_z = 0.0
+                    retry_rate = 1.0 if current_sample["retry_count"] > 0 else 0.0
+                    sample_count = 1
+                    score = round(self._clamp(
+                        14.0 * min(1.0, queue_ratio) + 8.0 * retry_rate
+                    ), 1)
+                    enough_data = False
+                    recovered = True
 
-            if state.breaker_state == "closed" and (
+            if not recovered and state.breaker_state == "closed" and (
                 state.consecutive_failures >= 5
                 or (enough_data and error_rate >= 0.50 and score >= 65)
                 or (enough_data and queue_ratio >= 1.0 and error_rate >= 0.20)
