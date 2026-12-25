@@ -31,3 +31,6 @@ async function loadShield(){
 }
 const connectWithShield=connect;
 connect=async function(){await connectWithShield();if(!$("console").hidden){try{await loadShield();}catch(e){$("shield-checks").textContent=e.message;}}};
+
+$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$"console").hidden)loadShield().catch(e=>{$("shield-checks").textContent=e.message;});},0);});
+if(token){loadShield().catch(e=>{$("shield-checks").textContent=e.message;});}
