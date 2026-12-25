@@ -17,3 +17,6 @@ async function loadFreePool(){const d=await api("/v1/admin/freepool");$("freepoo
 $("freepool-refresh").addEventListener("click",async()=>{$("freepool-refresh").disabled=true;try{const d=await api("/v1/admin/freepool/refresh",{method:"POST"});$("freepool-status").textContent=d.count+" modèles gratuits · actualisé";await loadFreePool();}catch(e){$("freepool-status").textContent=e.message;}finally{$("freepool-refresh").disabled=false;}});
 const previousConnect=connect;
 connect=async function(){await previousConnect();if(!$("console").hidden){try{await loadFreePool();}catch(e){$("freepool-status").textContent=e.message;}}};
+
+$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadFreePool().catch(e=>{$("freepool-status").textContent=e.message;});},0);});
+if(token){loadFreePool().catch(e=>{$("freepool-status").textContent=e.message;});}
