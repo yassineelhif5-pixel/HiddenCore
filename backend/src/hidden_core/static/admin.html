@@ -42,12 +42,12 @@
       <form id="settings-form">
         <section id="model" class="section panel">
           <small>AI RUNTIME</small><h2>Fournisseur et modèle IA</h2>
-          <p>Déclare le modèle cible. L'application effective dépend de la présence d'un adaptateur LLM connecté.</p>
+          <p>OpenRouter est le fournisseur par défaut. Utilisez openrouter/free pour router automatiquement vers un modèle gratuit.</p>
           <div class="fields">
-            <label>Fournisseur<select id="provider"><option value="openai">OpenAI</option><option value="azure_openai">Azure OpenAI</option><option value="anthropic">Anthropic</option><option value="custom">Compatible / personnalisé</option></select></label>
-            <label>Identifiant du modèle<input id="model-id" maxlength="160" required placeholder="ex. gpt-4.1"></label>
+            <label>Fournisseur<select id="provider"><option value="openrouter">OpenRouter (gratuit)</option><option value="openai">OpenAI</option><option value="azure_openai">Azure OpenAI</option><option value="anthropic">Anthropic</option><option value="custom">Compatible / personnalisé</option></select></label>
+            <label>Identifiant du modèle<input id="model-id" maxlength="160" required placeholder="openrouter/free"></label>
             <label class="wide">URL de base HTTPS (facultatif)<input id="base-url" type="url" placeholder="https://api.example.com/v1"></label>
-            <label class="wide">Référence du secret API<input id="api-key-ref" placeholder="env:HC_LLM_API_KEY ou secret://llm/api-key"><small>Seule la référence est stockée. La valeur du secret n'est jamais affichée ni envoyée depuis le navigateur.</small></label>
+            <label class="wide">Référence du secret API<input id="api-key-ref" placeholder="env:OPENROUTER_API_KEY"><small>Seule la référence est stockée. La valeur du secret n'est jamais affichée ni envoyée depuis le navigateur.</small></label>
           </div>
         </section>
         <section id="database" class="section panel">
