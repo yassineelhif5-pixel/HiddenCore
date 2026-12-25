@@ -191,3 +191,14 @@ ShieldHiddenCore evaluates transport metadata only. It does not inspect prompts,
 
 
 Browser API/admin tokens are now kept in page memory only, not in `localStorage` or `sessionStorage`; refreshing the page requires signing in again. This reduces persistence and exposure to browser storage inspection, but does not neutralize same-origin XSS. Keep the TLS gateway, browser patching and strict deployment hygiene in place.
+
+
+## ShieldHiddenCore — memory hygiene, browser cache and AI access isolation
+
+ShieldHiddenCore now applies bounded in-process retention to telemetry and risk histories (`HC_MEMORY_MAX_EVENTS`, default 5,000 each). Oldest records are evicted automatically when the limit is reached. The memory cache is also bounded (`HC_MEMORY_CACHE_MAX_ENTRIES`, default 2,000) and evicts expired entries before removing the oldest entry. These are prototype in-memory limits, not durable retention or a distributed memory service; process restart clears them.
+
+Browser caching is deliberately split by sensitivity: API responses and HTML pages use `Cache-Control: no-store`; static assets under `/assets/` can use a private browser cache for `HC_BROWSER_CACHE_TTL_SECONDS` (default 300, maximum 86,400 seconds). This gives faster repeat page loads without caching API responses containing operational or security information. Set the TTL to `0` to disable asset caching. Static asset caching is not a cache for prompts, business documents, tokens or user data.
+
+To quarantine an agent immediately, add its exact ID to the comma-separated `HC_BLOCKED_AGENT_IDS` environment variable and restart the API service. An agent must also be present in `HC_AGENT_TOKENS` with its own credential to be admitted. Unknown, invalid or quarantined agents are rejected. Keep these variables in the server secret/environment configuration, never in browser JavaScript.
+
+**External AI isolation boundary:** HIDDEN CORE does not expose business documents or RAG content through these telemetry endpoints and does not inspect business payloads. The agent allowlist and quarantine prevent unapproved agents from accessing HIDDEN CORE APIs. However, preventing an external AI provider from reading business data after another application has already sent that data requires an outbound gateway / Policy Enforcement Point (PEP) at the data-egress boundary. That PEP must deny unapproved provider destinations before payload transmission. A monitoring-only component cannot retroactively prevent data already sent to a provider. Do not treat metadata-only ShieldHiddenCore as a content DLP engine.
