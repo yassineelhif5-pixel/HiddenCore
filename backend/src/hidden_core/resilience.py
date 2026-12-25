@@ -108,11 +108,13 @@ class ResilienceEngine:
             queue_ratio = observation.queue_depth / observation.capacity if observation.capacity else 0.0
             retry_rate = sum(x["retry_count"] > 0 for x in samples) / len(samples)
             sample_count = len(samples)
+            ewma_ratio = state.latency_ewma / max(1.0, baseline or observation.latency_ms)
 
             score = (
                 48.0 * error_rate
                 + 18.0 * min(1.0, max(0.0, (latency_ratio - 1.0) / 3.0))
                 + 12.0 * min(1.0, max(0.0, (robust_z - 2.0) / 6.0))
+                + 12.0 * min(1.0, max(0.0, (ewma_ratio - 1.0) / 2.0))
                 + 14.0 * min(1.0, queue_ratio)
                 + 8.0 * retry_rate
             )
@@ -152,6 +154,7 @@ class ResilienceEngine:
                     latency_ratio = 1.0
                     robust_z = 0.0
                     retry_rate = 1.0 if current_sample["retry_count"] > 0 else 0.0
+                    ewma_ratio = 1.0
                     sample_count = 1
                     score = round(self._clamp(
                         14.0 * min(1.0, queue_ratio) + 8.0 * retry_rate
@@ -188,6 +191,8 @@ class ResilienceEngine:
                 signals.append("latency_regression")
             if robust_z >= 3:
                 signals.append("latency_outlier")
+            if ewma_ratio >= 1.5:
+                signals.append("latency_trend_degradation")
             if observation.capacity and queue_ratio >= 0.8:
                 signals.append("queue_near_capacity")
             if retry_rate >= 0.25:
@@ -207,6 +212,7 @@ class ResilienceEngine:
                 "latency_ms": round(observation.latency_ms, 2),
                 "baseline_latency_ms": round(baseline, 2) if baseline is not None else None,
                 "latency_ewma_ms": round(state.latency_ewma, 2) if state.latency_ewma is not None else None,
+                "latency_ewma_ratio": round(ewma_ratio, 2),
                 "latency_ratio": round(latency_ratio, 2),
                 "queue_ratio": round(queue_ratio, 3),
                 "consecutive_failures": state.consecutive_failures,
