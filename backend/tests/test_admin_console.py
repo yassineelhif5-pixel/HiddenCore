@@ -153,7 +153,7 @@ def test_freepool_filters_only_public_free_models(monkeypatch):
                 {"id": "vendor/paid-model", "name": "Paid model", "pricing": {"prompt": "0.1", "completion": "0.2"}},
             ]})
 
-    monkeypatch.setattr("hidden_core.freepool.httpx.AsyncClient", lambda timeout: FakeClient())
+    monkeypatch.setattr("hidden_core.freepool.httpx.AsyncClient", lambda **kwargs: FakeClient())
 
     import asyncio
     pool = FreePool()
@@ -254,3 +254,33 @@ def test_shield_browser_cache_is_only_for_static_assets(monkeypatch):
     api = client.get("/health")
     assert asset.headers["cache-control"] == "private, max-age=600, must-revalidate"
     assert api.headers["cache-control"] == "no-store, max-age=0"
+
+
+def test_freepool_preserves_last_good_catalogue_on_malformed_response(monkeypatch):
+    import httpx
+    from hidden_core.freepool import FreePool
+
+    class FakeClient:
+        def __init__(self, payload):
+            self.payload = payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def get(self, url):
+            return httpx.Response(200, json=self.payload)
+
+    pool = FreePool()
+    pool.models = [{"id": "vendor/known-free:free", "name": "Known free"}]
+
+    monkeypatch.setattr(
+        "hidden_core.freepool.httpx.AsyncClient",
+        lambda **kwargs: FakeClient({"data": "not-a-list"}),
+    )
+    result = __import__("asyncio").run(pool.refresh())
+    assert result["count"] == 1
+    assert result["models"][0]["id"] == "vendor/known-free:free"
+    assert result["last_error"] == "ValueError"
