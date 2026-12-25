@@ -1,8 +1,12 @@
 from pathlib import Path
+import os
+import secrets
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
 from hidden_core.alerts import AlertIn, alert_manager, notification_dispatcher
 from hidden_core.cache import build_cache
@@ -23,9 +27,64 @@ audit_chain = AuditChain()
 shared_cache = build_cache()
 
 
+def require_admin(authorization: str | None) -> None:
+    configured_token = os.getenv("HC_ADMIN_TOKEN")
+    if not configured_token:
+        raise HTTPException(status_code=503, detail="Admin authentication is not configured")
+    expected = f"Bearer {configured_token}"
+    if not authorization or not secrets.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail="Invalid administrator credentials")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "hidden-core"}
+
+
+@app.get("/admin", include_in_schema=False)
+def admin_page():
+    return FileResponse(Path(__file__).parent / "static" / "admin.html")
+
+
+@app.get("/v1/admin/overview")
+def admin_overview(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    cache_stats = getattr(shared_cache, "stats", None)
+    return {
+        "telemetry": telemetry_store.summary(),
+        "risk": risk_store.summary(),
+        "alerts": len(alert_manager.list(500)),
+        "data_sources": len(data_source_registry.list_sources()),
+        "services": {
+            "api": "online",
+            "cache": (cache_stats().get("backend", "unknown") if callable(cache_stats) else type(shared_cache).__name__),
+            "settings": "file-backed",
+        },
+    }
+
+
+@app.get("/v1/admin/settings")
+def get_admin_settings(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    return admin_settings_store.get().model_dump(mode="json")
+
+
+@app.put("/v1/admin/settings")
+def put_admin_settings(
+    settings: AdminSettings,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    require_admin(authorization)
+    risk = settings.risk
+    if not (risk.medium_threshold < risk.high_threshold < risk.critical_threshold):
+        raise HTTPException(
+            status_code=422,
+            detail="Risk thresholds must satisfy medium < high < critical",
+        )
+    try:
+        return admin_settings_store.update(settings).model_dump(mode="json")
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Settings storage is not writable") from exc
 
 
 @app.post("/v1/policies/evaluate", response_model=EvaluationResult)
@@ -95,43 +154,57 @@ async def create_alert(request: AlertIn) -> dict[str, object]:
         record = alert_manager.update(record.alert_id, await notification_dispatcher.dispatch(record)) or record
     return {"created": created, "alert": record.model_dump(mode="json")}
 
+
 @app.get("/v1/alerts")
 def list_alerts(limit: int = Query(default=100, ge=1, le=500)) -> list[dict[str, object]]:
     return [item.model_dump(mode="json") for item in alert_manager.list(limit)]
+
 
 @app.post("/v1/optimizer/recommend")
 def optimize_model_cost(request: OptimizationRequest) -> dict[str, object]:
     import hashlib
     key = "optimizer:" + hashlib.sha256(request.model_dump_json().encode()).hexdigest()
     cached = shared_cache.get_json(key)
-    if cached is not None: return cached
+    if cached is not None:
+        return cached
     result = recommend(request).model_dump(mode="json")
     shared_cache.set_json(key, result, ttl_seconds=60)
     return result
 
+
 @app.post("/v1/data/sources")
 def register_data_source(request: DataSourceConfig) -> dict[str, object]:
-    try: return data_source_registry.register(request).model_dump(mode="json")
-    except ValueError as exc: raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        return data_source_registry.register(request).model_dump(mode="json")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 
 @app.get("/v1/data/sources")
 def list_data_sources() -> list[dict[str, object]]:
     return [item.model_dump(mode="json") for item in data_source_registry.list_sources()]
 
+
 @app.post("/v1/data/events")
 def ingest_data_event(request: TechnicalEventIn) -> dict[str, object]:
-    try: return data_source_registry.ingest(request).model_dump(mode="json")
-    except KeyError as exc: raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc: raise HTTPException(status_code=422, detail=str(exc)) from exc
+    try:
+        return data_source_registry.ingest(request).model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
 
 @app.get("/v1/data/events")
 def list_data_events(limit: int = Query(default=100, ge=1, le=500)) -> list[dict[str, object]]:
     return [item.model_dump(mode="json") for item in data_source_registry.list_events(limit)]
 
+
 @app.get("/v1/cache/status")
 def cache_status() -> dict[str, object]:
     stats = getattr(shared_cache, "stats", None)
     return stats() if callable(stats) else {"backend": type(shared_cache).__name__}
+
 
 @app.get("/v1/audit/verify")
 def verify_audit() -> dict[str, bool]:
