@@ -6,8 +6,12 @@ services:
     environment:
       APP_ENV: development
       LOG_LEVEL: INFO
+      HC_ADMIN_TOKEN: ${HC_ADMIN_TOKEN:-}
+      HC_SETTINGS_PATH: /var/lib/hidden-core/settings.json
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - hidden-core-settings:/var/lib/hidden-core
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 20s
@@ -21,3 +25,6 @@ services:
     cap_drop:
       - ALL
     restart: unless-stopped
+
+volumes:
+  hidden-core-settings:
