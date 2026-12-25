@@ -215,3 +215,42 @@ def test_shield_rate_limit_is_sliding_window():
 def test_shield_rejects_oversized_cookie_header():
     response = client.get("/health", headers={"Cookie": "session=" + "x" * 8200})
     assert response.status_code == 431
+
+
+def test_shield_quarantines_blocked_agent(monkeypatch):
+    from hidden_core.shield import ShieldHiddenCore
+
+    monkeypatch.setenv("HC_AGENT_TOKENS", '{"agent-bad":"agent-secret"}')
+    monkeypatch.setenv("HC_BLOCKED_AGENT_IDS", "agent-bad")
+    assert ShieldHiddenCore.validate_agent("agent-bad", "Bearer agent-secret") is False
+
+
+def test_telemetry_retention_is_bounded(monkeypatch):
+    from hidden_core.telemetry import TelemetryStore, TelemetryEventIn
+
+    monkeypatch.setenv("HC_MEMORY_MAX_EVENTS", "100")
+    store = TelemetryStore()
+    for i in range(105):
+        store.ingest(TelemetryEventIn(agent_id="agent-test", action=f"read.{i}", decision="allow"))
+    assert len(store.list_events(1000)) == 100
+    assert store.list_events(1)[0].action == "read.104"
+
+
+def test_memory_cache_evicts_oldest_entry(monkeypatch):
+    from hidden_core.cache import MemoryCache
+
+    cache = MemoryCache(max_entries=2)
+    cache.set_json("one", {"v": 1}, 60)
+    cache.set_json("two", {"v": 2}, 60)
+    cache.set_json("three", {"v": 3}, 60)
+    assert cache.get_json("one") is None
+    assert cache.get_json("two") == {"v": 2}
+    assert cache.get_json("three") == {"v": 3}
+
+
+def test_shield_browser_cache_is_only_for_static_assets(monkeypatch):
+    monkeypatch.setenv("HC_BROWSER_CACHE_TTL_SECONDS", "600")
+    asset = client.get("/assets/styles.css")
+    api = client.get("/health")
+    assert asset.headers["cache-control"] == "private, max-age=600, must-revalidate"
+    assert api.headers["cache-control"] == "no-store, max-age=0"
