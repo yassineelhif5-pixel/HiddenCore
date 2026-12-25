@@ -60,7 +60,7 @@
           </div>
         </section>
         <section id="cache" class="section panel">
-          <small>PERFORMANCE</small><h2>Cache partagé</h2>
+          <small>PERFORMANCE</small><h2>Cache partagé</h2><p>Le choix mémoire / Redis est appliqué immédiatement. Pour Redis, le secret doit être référencé via env:VARIABLE et la connexion est vérifiée avant validation.</p>
           <div class="fields">
             <label>Backend<select id="cache-backend"><option value="memory">Mémoire locale</option><option value="redis">Redis</option></select></label>
             <label>Référence du secret Redis<input id="redis-secret-ref" placeholder="env:HC_REDIS_URL ou secret://redis/primary"></label>
@@ -68,7 +68,7 @@
         </section>
         <section id="risk" class="section panel">
           <small>POLICY / HC-RISK</small><h2>Seuils de risque</h2>
-          <p>Valeurs de configuration enregistrées. Leur prise en compte par le moteur de décision nécessite le raccordement du moteur aux paramètres.</p>
+          <p>Les seuils sont appliqués immédiatement au moteur HC-RISK après enregistrement et restaurés au démarrage.</p>
           <div class="fields thirds">
             <label>Seuil medium<input id="risk-medium" type="number" min="1" max="99"></label>
             <label>Seuil high<input id="risk-high" type="number" min="2" max="100"></label>
@@ -77,7 +77,7 @@
         </section>
         <div class="actions"><span id="save-status" role="status"></span><button type="submit" id="save">Enregistrer la configuration</button></div>
       </form>
-      <p class="footnote">Les paramètres sont enregistrés dans le fichier de configuration local avec des permissions restrictives. Les changements de fournisseur, de base de données et de cache sont déclaratifs et ne basculent pas automatiquement les services en cours d'exécution.</p>
+      <p class="footnote">Les paramètres sont enregistrés dans le fichier de configuration local avec des permissions restrictives. Les seuils HC-RISK et le cache sont appliqués au runtime. Le fournisseur IA et le moteur de base de données restent déclaratifs tant que leurs adaptateurs d'exécution et de persistance ne sont pas installés.</p>
     </div>
   </main>
 </div>
