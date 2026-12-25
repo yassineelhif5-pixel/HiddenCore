@@ -125,7 +125,11 @@ class ResilienceEngine:
             if (state.breaker_state == "open" and state.opened_at
                     and now - state.opened_at >= self.cooldown):
                 state.breaker_state = "half_open"
-                state.half_open_successes = 0
+                # The observation that ends the cooldown is itself the first probe
+                # when it is successful.
+                state.half_open_successes = (
+                    1 if observation.success and not observation.timeout else 0
+                )
                 state.last_transition = now
 
             if state.breaker_state == "half_open":
