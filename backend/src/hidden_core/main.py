@@ -20,6 +20,7 @@ from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
+from hidden_core.shield import ShieldMiddleware
 
 app = FastAPI(
     title="HIDDEN CORE",
@@ -80,6 +81,7 @@ class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(ApiAuthenticationMiddleware)
+app.add_middleware(ShieldMiddleware)
 apply_runtime_settings(admin_settings_store.get())
 
 
