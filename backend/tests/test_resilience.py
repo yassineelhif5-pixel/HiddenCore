@@ -114,3 +114,21 @@ def test_resilience_bounds_entity_cardinality():
     snapshot = engine.snapshot()
     assert snapshot["entities_tracked"] == 100
     assert snapshot["max_entities"] == 100
+
+
+def test_resilience_ewma_detects_sustained_latency_degradation():
+    engine = ResilienceEngine(min_samples=6)
+    for _ in range(12):
+        engine.observe(RuntimeObservation(
+            entity_id="slow-resource", entity_type="resource",
+            success=True, latency_ms=100
+        ))
+    result = None
+    for _ in range(10):
+        result = engine.observe(RuntimeObservation(
+            entity_id="slow-resource", entity_type="resource",
+            success=True, latency_ms=500
+        ))
+    assert result["latency_ewma_ratio"] > 1.5
+    assert "latency_trend_degradation" in result["signals"]
+    assert result["score"] >= 40
