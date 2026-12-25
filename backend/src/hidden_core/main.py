@@ -1,4 +1,5 @@
 from pathlib import Path
+from contextlib import asynccontextmanager
 import os
 import secrets
 import httpx
@@ -23,10 +24,26 @@ from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
 from hidden_core.resilience import RuntimeObservation, resilience_engine
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage the periodic public model-catalogue refresh task."""
+    task = asyncio.create_task(refresh_loop())
+    app.state.freepool_task = task
+    try:
+        yield
+    finally:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
 app = FastAPI(
     title="HIDDEN CORE",
     version="0.3.0",
     description="Independent AI security, risk and control plane",
+    lifespan=lifespan,
 )
 policy_engine = PolicyEngine()
 audit_chain = AuditChain()
@@ -94,18 +111,6 @@ def require_admin(authorization: str | None) -> None:
     expected = f"Bearer {configured_token}"
     if not authorization or not secrets.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="Invalid administrator credentials")
-
-
-@app.on_event("startup")
-async def start_freepool_refresh() -> None:
-    app.state.freepool_task = asyncio.create_task(refresh_loop())
-
-
-@app.on_event("shutdown")
-async def stop_freepool_refresh() -> None:
-    task = getattr(app.state, "freepool_task", None)
-    if task:
-        task.cancel()
 
 
 @app.get("/v1/admin/shield")
