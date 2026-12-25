@@ -74,6 +74,7 @@ class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(ApiAuthenticationMiddleware)
+apply_runtime_settings(admin_settings_store.get())
 
 
 def require_admin(authorization: str | None) -> None:
@@ -108,6 +109,8 @@ def admin_overview(authorization: str | None = Header(default=None)) -> dict[str
             "api": "online",
             "cache": (cache_stats().get("backend", "unknown") if callable(cache_stats) else type(shared_cache).__name__),
             "settings": "file-backed",
+            "model_adapter": "not_implemented",
+            "database_adapter": "not_implemented",
         },
     }
 
