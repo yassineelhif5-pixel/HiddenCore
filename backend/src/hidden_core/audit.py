@@ -1,6 +1,6 @@
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -21,7 +21,7 @@ class AuditChain:
         previous_hash = self._events[-1]["event_hash"] if self._events else "0" * 64
         event = {
             "sequence": len(self._events) + 1,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "subject": subject,
             "action": action,
             "resource": resource,
