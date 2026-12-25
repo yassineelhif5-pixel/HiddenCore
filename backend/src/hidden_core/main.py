@@ -1,6 +1,7 @@
 from pathlib import Path
 import os
 import secrets
+import httpx
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -123,6 +124,26 @@ def get_admin_settings(authorization: str | None = Header(default=None)) -> dict
     require_admin(authorization)
     return admin_settings_store.get().model_dump(mode="json")
 
+
+@app.post("/v1/admin/openrouter/test")
+def test_openrouter_connection(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    """Validate OpenRouter credentials without sending prompts or business data."""
+    require_admin(authorization)
+    key = os.getenv("OPENROUTER_API_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail="OPENROUTER_API_KEY is not configured on the server")
+    try:
+        response = httpx.get("https://openrouter.ai/api/v1/key", headers={"Authorization": f"Bearer {key}"}, timeout=10.0)
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach OpenRouter") from exc
+    if response.status_code == 401:
+        raise HTTPException(status_code=401, detail="OpenRouter rejected the configured API key")
+    if response.status_code == 429:
+        raise HTTPException(status_code=429, detail="OpenRouter rate limit reached while validating the key")
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail=f"OpenRouter key validation failed (HTTP {response.status_code})")
+    payload = response.json().get("data", {})
+    return {"valid": True, "label": payload.get("label"), "usage": payload.get("usage"), "limit": payload.get("limit"), "limit_remaining": payload.get("limit_remaining"), "limit_reset": payload.get("limit_reset")}
 
 @app.put("/v1/admin/settings")
 def put_admin_settings(
