@@ -51,5 +51,9 @@ jobs:
           HC_ACCESS_USER: ci
           HC_ACCESS_PASSWORD_HASH: '$2a$14$ci-placeholder-not-a-real-password-hash'
         run: docker compose config --quiet
+      - name: Check dashboard JavaScript syntax
+        run: |
+          node --check backend/src/hidden_core/static/assets/app.js
+          node --check backend/src/hidden_core/static/assets/admin.js
       - name: Build API image
         run: docker build -t hidden-core:ci ./backend
