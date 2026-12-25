@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from threading import Lock
-from typing import Literal
+from typing import ClassVar, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -46,13 +46,13 @@ class RiskAssessment(BaseModel):
 class RiskEngine:
     """Explainable deterministic scoring. It is a risk signal, not a proof of malicious intent."""
 
-    SENSITIVITY = {
+    SENSITIVITY: ClassVar[dict[str, tuple[int, str]]] = {
         "public": (0, "Données publiques"),
         "internal": (5, "Données internes"),
         "confidential": (15, "Données confidentielles"),
         "restricted": (25, "Données à accès restreint"),
     }
-    PRIVILEGE = {
+    PRIVILEGE: ClassVar[dict[str, tuple[int, str]]] = {
         "standard": (0, "Privilèges standards"),
         "elevated": (8, "Privilèges élevés"),
         "admin": (18, "Privilèges administrateur"),
