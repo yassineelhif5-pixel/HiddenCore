@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 from threading import Lock
+from collections import deque
+import os
 from typing import Literal
 from uuid import uuid4
 
@@ -33,7 +35,8 @@ class TelemetryStore:
     """Process-local prototype store. Replace with durable, access-controlled storage."""
 
     def __init__(self) -> None:
-        self._events: list[TelemetryEvent] = []
+        self.max_events = max(100, int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000")))
+        self._events: deque[TelemetryEvent] = deque(maxlen=self.max_events)
         self._lock = Lock()
 
     def ingest(self, item: TelemetryEventIn) -> TelemetryEvent:
