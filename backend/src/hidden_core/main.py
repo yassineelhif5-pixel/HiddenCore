@@ -118,6 +118,10 @@ def shield_status(authorization: str | None = Header(default=None)) -> dict[str,
         "provisioned_agent_count": len(_agent_credentials()),
         "checks": ["agent_credentials", "suspicious_path_patterns", "method_allowlist", "rate_limit", "security_headers", "cookie_hardening"],
         "content_inspection": False,
+        "memory_max_events": telemetry_store.max_events,
+        "memory_cache_max_entries": getattr(shared_cache, "max_entries", None),
+        "browser_cache_ttl_seconds": max(0, min(86400, int(os.getenv("HC_BROWSER_CACHE_TTL_SECONDS", "300")))),
+        "blocked_agent_count": len([item for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",") if item.strip()]),
     }
 
 
