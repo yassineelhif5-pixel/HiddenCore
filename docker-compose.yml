@@ -10,8 +10,8 @@ services:
       HC_API_TOKEN: ${HC_API_TOKEN:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       HC_SETTINGS_PATH: /var/lib/hidden-core/settings.json
-    ports:
-      - "127.0.0.1:8000:8000"
+    expose:
+      - "8000"
     volumes:
       - hidden-core-settings:/var/lib/hidden-core
     healthcheck:
@@ -28,5 +28,30 @@ services:
       - ALL
     restart: unless-stopped
 
+  gateway:
+    image: caddy:2.10-alpine
+    container_name: hidden-core-https-gateway
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      HC_PUBLIC_HOST: ${HC_PUBLIC_HOST:?Set HC_PUBLIC_HOST to the DNS name in the TLS certificate}
+      HC_ACCESS_USER: ${HC_ACCESS_USER:?Set HC_ACCESS_USER}
+      HC_ACCESS_PASSWORD_HASH: ${HC_ACCESS_PASSWORD_HASH:?Set a Caddy password hash}
+    ports:
+      - "${HC_HTTPS_BIND:-0.0.0.0}:8443:8443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
 volumes:
   hidden-core-settings:
+  caddy-data:
+  caddy-config:
