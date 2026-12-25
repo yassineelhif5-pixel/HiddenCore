@@ -9,7 +9,7 @@ function getForm(){return{model:{provider:$("provider").value,model_id:$("model-
 async function connect(){token=$("token").value.trim();if(!token)return showLogin("Le jeton est obligatoire.");try{const [settings]=await Promise.all([api("/v1/admin/settings"),loadStats()]);setForm(settings);showConsole();message("Connexion administrateur établie.");}catch(e){showLogin(e.message);}}
 $("login-button").addEventListener("click",connect);$("token").addEventListener("keydown",e=>{if(e.key==="Enter")connect();});$("logout").addEventListener("click",()=>{token="";showLogin();});$("refresh").addEventListener("click",()=>loadStats().then(()=>message("Statistiques actualisées.")).catch(e=>message(e.message,true)));
 $("settings-form").addEventListener("submit",async e=>{e.preventDefault();$("save").disabled=true;$("save-status").textContent="Enregistrement…";try{const s=await api("/v1/admin/settings",{method:"PUT",body:JSON.stringify(getForm())});setForm(s);$("save-status").textContent="Enregistré";message("Configuration enregistrée. OpenRouter utilise la clé serveur référencée par env:OPENROUTER_API_KEY.");}catch(err){$("save-status").textContent="Échec";message(err.message,true);}finally{$("save").disabled=false;}});
-else showLogin();
+showLogin();
 
 $("test-openrouter").addEventListener("click",async()=>{$("test-openrouter").disabled=true;$("openrouter-status").textContent="Vérification…";try{const result=await api("/v1/admin/openrouter/test",{method:"POST"});$("openrouter-status").textContent="Clé valide"+(result.label?" — "+result.label:"")+(result.limit_remaining!=null?" — plafond restant : $"+result.limit_remaining:"");}catch(err){$("openrouter-status").textContent=err.message;}finally{$("test-openrouter").disabled=false;}});
 
@@ -32,5 +32,5 @@ async function loadShield(){
 const connectWithShield=connect;
 connect=async function(){await connectWithShield();if(!$("console").hidden){try{await loadShield();}catch(e){$("shield-checks").textContent=e.message;}}};
 
-$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$"console").hidden)loadShield().catch(e=>{$("shield-checks").textContent=e.message;});},0);});
+$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadShield().catch(e=>{$("shield-checks").textContent=e.message;});},0);});
 if(token){loadShield().catch(e=>{$("shield-checks").textContent=e.message;});}
