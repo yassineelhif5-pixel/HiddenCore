@@ -27,7 +27,7 @@ async function loadShield(){
  $("shield-active").textContent=d.active?"ACTIVE":"INACTIVE";
  $("shield-agents").textContent=number(d.provisioned_agent_count);
  $("shield-rate").textContent=number(d.rate_limit)+" / "+number(d.window_seconds)+" s";
- $("shield-checks").textContent="Contrôles actifs : "+d.checks.join(" · ")+". Inspection du contenu métier : "+(d.content_inspection?"activée":"désactivée")+".";
+ $("shield-checks").textContent="Contrôles actifs : "+d.checks.join(" · ")+". Mémoire : "+d.memory_max_events+" événements max. Cache mémoire : "+(d.memory_cache_max_entries??"n/a")+" entrées max. Cache navigateur : "+d.browser_cache_ttl_seconds+" s sur les assets. Agents en quarantaine : "+d.blocked_agent_count+". Inspection du contenu métier : désactivée.";
 }
 const connectWithShield=connect;
 connect=async function(){await connectWithShield();if(!$("console").hidden){try{await loadShield();}catch(e){$("shield-checks").textContent=e.message;}}};
