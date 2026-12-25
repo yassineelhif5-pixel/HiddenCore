@@ -210,3 +210,8 @@ def test_shield_rate_limit_is_sliding_window():
     assert shield.allow_rate("client", now=2)
     assert not shield.allow_rate("client", now=3)
     assert shield.allow_rate("client", now=12)
+
+
+def test_shield_rejects_oversized_cookie_header():
+    response = client.get("/health", headers={"Cookie": "session=" + "x" * 8200})
+    assert response.status_code == 431
