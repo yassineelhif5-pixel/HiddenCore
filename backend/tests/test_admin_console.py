@@ -284,3 +284,14 @@ def test_freepool_preserves_last_good_catalogue_on_malformed_response(monkeypatc
     assert result["count"] == 1
     assert result["models"][0]["id"] == "vendor/known-free:free"
     assert result["last_error"] == "TypeError"
+
+
+def test_shield_bounds_rate_limit_identity_memory():
+    from hidden_core.shield import ShieldHiddenCore
+
+    shield = ShieldHiddenCore(limit=10, window_seconds=60, max_rate_keys=100)
+    for index in range(150):
+        assert shield.allow_rate(f"source-{index}", now=1)
+    assert len(shield._hits) == 100
+    assert "source-0" not in shield._hits
+    assert "source-149" in shield._hits
