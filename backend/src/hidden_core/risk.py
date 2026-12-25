@@ -153,7 +153,7 @@ class RiskStore:
 
     def list(self, limit: int = 100) -> list[RiskAssessment]:
         with self._lock:
-            return list(reversed(self._items[-limit:]))
+            return list(reversed(list(self._items)[-limit:]))
 
     def summary(self) -> dict[str, int | float]:
         with self._lock:
