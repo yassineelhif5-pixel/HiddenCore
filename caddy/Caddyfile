@@ -1,0 +1,25 @@
+{
+  auto_https off
+  admin off
+}
+
+{$HC_PUBLIC_HOST}:8443 {
+  tls /certs/fullchain.pem /certs/privkey.pem
+
+  encode zstd gzip
+
+  # Protect every HTML page and API route before traffic reaches FastAPI.
+  basic_auth {
+    {$HC_ACCESS_USER} {$HC_ACCESS_PASSWORD_HASH}
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
+    -Server
+  }
+
+  reverse_proxy api:8000
+}
