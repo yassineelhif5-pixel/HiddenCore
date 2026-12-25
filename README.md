@@ -125,3 +125,12 @@ This branch adds HC-SHARED-CACHE (TTL memory/optional Redis), HC-ALERT (HTTPS we
 Install optional integrations from backend with pip install -e '.[dev,redis,mcp]'. Run MCP using hidden-core-mcp. Configure notification providers using the HC_ALERT_* and HC_SMTP_* environment variables. See docs/HC_MODULES_AND_INTEGRATIONS.md.
 
 **Production warning:** this remains an experimental prototype. APIs are unauthenticated and several stores are process-local. Do not expose it to untrusted networks.
+
+
+## Web administration console
+
+Open `/admin` for the protected administration interface. It displays telemetry, risk and alert statistics and lets an administrator declare the target AI provider/model, database engine, Redis backend and risk thresholds. Configure `HC_ADMIN_TOKEN` through a server-side secret manager before use; the admin API fails closed when it is absent. Set `HC_SETTINGS_PATH` to a persistent writable volume (Docker Compose provisions `hidden-core-settings`). Only secret references such as `env:HC_LLM_API_KEY` or `secret://llm/api-key` can be stored; raw API keys, passwords and connection strings are rejected.
+
+**Configuration scope:** the console persists non-secret configuration declarations. Provider, database and cache changes do not dynamically rewire live services yet; the corresponding adapters, secret resolution, health checks and controlled restart are still required. Risk thresholds are stored but are not yet connected to the risk scoring engine. Existing non-admin prototype API routes remain unauthenticated, so keep the service on a trusted private network.
+
+See [Admin Console documentation](docs/ADMIN_CONSOLE.md).
