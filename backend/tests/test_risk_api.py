@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from hidden_core.main import app
 
-client = TestClient(app)
+client = TestClient(app, headers={"Authorization": "Bearer test-api-token"})
 
 
 def test_risk_assessment_endpoint_returns_explanation():
