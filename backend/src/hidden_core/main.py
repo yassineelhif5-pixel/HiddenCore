@@ -285,9 +285,11 @@ def authorize_protected_operation(
         context=request.context,
         risk=request.risk,
     )
-    secret = _agent_credentials()[x_hc_agent_id]
+    signing_key = os.getenv("HC_PEP_SIGNING_KEY", "")
+    if len(signing_key.encode()) < 32:
+        raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
     permit = sign_decision(
-        secret=secret,
+        secret=signing_key,
         subject=request.subject,
         action=request.action,
         resource=request.resource,
