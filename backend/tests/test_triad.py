@@ -88,6 +88,7 @@ def _proofs(pdp_decision="allow", approval_waived=False):
         policy_version=workload.policy_version,
         signature="",
         approval_waived=approval_waived,
+        approval_required=True,
     )
     pdp_proof = replace(
         pdp_proof, signature=sign_pdp_decision_proof(pdp_proof, pdp_private)
@@ -137,7 +138,6 @@ def test_triad_requires_approval_when_policy_demands_it():
             workload,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v7",
-            approval_required=True,
         )
 
 
@@ -149,7 +149,6 @@ def test_triad_approval_must_be_bound_to_exact_request_digest():
             workload,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v7",
-            approval_required=True,
             approval_proof=altered,
         )
 
@@ -162,7 +161,6 @@ def test_triad_rejects_workload_signature_tampering():
             altered,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v7",
-            approval_required=True,
             approval_proof=approval,
         )
 
@@ -174,7 +172,6 @@ def test_triad_rejects_policy_version_and_chain_discontinuity():
             workload,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v8",
-            approval_required=True,
             approval_proof=approval,
         )
     with pytest.raises(TriadVerificationError, match="chain_continuity_mismatch"):
@@ -182,7 +179,6 @@ def test_triad_rejects_policy_version_and_chain_discontinuity():
             workload,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v7",
-            approval_required=True,
             approval_proof=approval,
             expected_previous_chain_hash="d" * 64,
         )
@@ -217,7 +213,6 @@ def test_triad_rejects_tampered_pdp_decision():
             workload,
             pdp_proof=altered,
             expected_policy_version="policy-v7",
-            approval_required=True,
             approval_proof=approval,
         )
 
@@ -227,7 +222,6 @@ def test_triad_replay_is_rejected():
     args = {
         "pdp_proof": pdp_proof,
         "expected_policy_version": "policy-v7",
-        "approval_required": True,
         "approval_proof": approval,
     }
     verifier.verify_and_attest(workload, **args)
@@ -248,7 +242,6 @@ def test_triad_fails_closed_when_replay_store_is_unavailable():
             workload,
             pdp_proof=pdp_proof,
             expected_policy_version="policy-v7",
-            approval_required=True,
             approval_proof=approval,
         )
 
