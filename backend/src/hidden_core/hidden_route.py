@@ -221,16 +221,16 @@ class HiddenRouteEngine:
         elif enforcement.decision == "hold":
             selected_action = "hold_for_review"
             reason = "PEP HOLD overrides the user routing rule"
-        elif signal.event_type == "content_verification" and signal.content_verification == "failed":
+        elif signal.event_type == "content_verification" and signal.content_verification != "passed":
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Content verification failed; manual or trusted revalidation is required", matched.rule_id if matched else None, False)
-        elif signal.event_type == "agent_health" and signal.agent_health == "unhealthy":
+        elif signal.event_type == "agent_health" and signal.agent_health != "healthy":
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Agent health is unhealthy; isolate before further actions", matched.rule_id if matched else None, False)
-        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= 75:
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= pep.risk_engine.critical_threshold:
             selected_action = "block"
             enforcement = EnforcementResult("deny", "Trusted risk score reached the critical threshold", matched.rule_id if matched else None, False)
-        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= 50:
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= pep.risk_engine.high_threshold:
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Trusted risk score requires an approval assessment", matched.rule_id if matched else None, False)
         elif matched and matched.route_action == "block":
