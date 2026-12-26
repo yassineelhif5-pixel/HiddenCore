@@ -110,7 +110,7 @@ def test_registry_rejects_invalid_schema_and_short_public_key():
     with pytest.raises(ValueError, match="schema version"):
         TriadKeyRegistry.from_json('{"version":true,"keys":{}}')
     with pytest.raises(TriadVerificationError, match="invalid_key_length"):
-        TriadKeyRegistry.from_json(_registry_json("short"))
+        TriadKeyRegistry.from_json(_registry_json("c2hvcnQ"))
 
 
 def test_triad_verifier_and_pep_can_resolve_all_keys_from_registry():
