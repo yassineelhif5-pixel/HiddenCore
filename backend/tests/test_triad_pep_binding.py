@@ -151,7 +151,20 @@ def test_pep_fails_closed_when_triad_attestation_is_missing():
 
 def test_pep_rejects_attestation_bound_to_another_request_digest():
     permit, attestation, verifier_public, now = _triad_permit_bundle()
-    altered = replace(permit, request_digest="f" * 64)
+    altered = sign_decision(
+        secret="permit-signing-secret-for-tests",
+        subject=permit.subject,
+        action=permit.action,
+        resource=permit.resource,
+        decision=permit.decision,
+        reason=permit.reason,
+        policy_id=permit.policy_id,
+        now=now,
+        ttl_seconds=15,
+        request_id=permit.request_id,
+        request_digest="f" * 64,
+        policy_version=permit.policy_version,
+    )
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
