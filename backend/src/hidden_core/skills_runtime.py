@@ -135,11 +135,11 @@ def preflight_switch(
     resilience_engine: ResilienceEngine,
 ) -> dict[str, Any]:
     """Build a policy/risk/optimizer/health preflight; never switches a live route."""
-    policy_decision, policy_reason, policy_id = policy_engine.evaluate(
-        request.subject,
-        "model.switch",
-        request.resource,
-        {},
+    enforcement = PolicyEnforcementPoint(policy_engine, risk_engine).evaluate(
+        subject=request.subject,
+        action="model.switch",
+        resource=request.resource,
+        risk=request.risk,
     )
     risk_result = risk_engine.assess(request.risk)
     optimization = recommend(request.optimization)
@@ -157,13 +157,13 @@ def preflight_switch(
         and health["circuit_breaker"] == "closed"
         and health["sample_count"] >= resilience_engine.min_samples
     )
-    policy_ready = policy_decision == "allow"
+    policy_ready = enforcement.decision == "allow"
     risk_ready = risk_result.recommended_action not in {"require_approval", "block"}
     optimizer_ready = target.eligible and optimization.recommended_model_id == request.target_model_id
     adapter_available = False  # No live provider adapter is registered in this prototype.
 
     checks = [
-        {"name": "policy", "passed": policy_ready, "detail": policy_reason},
+        {"name": "policy_and_pep", "passed": policy_ready, "detail": enforcement.reason, "policy_id": enforcement.policy_id},
         {"name": "risk", "passed": risk_ready, "detail": risk_result.recommended_action, "score": risk_result.score},
         {"name": "target_candidate", "passed": target.eligible, "detail": target.exclusion_reasons},
         {"name": "optimizer_preference", "passed": optimizer_ready, "detail": optimization.recommended_model_id},
@@ -190,8 +190,8 @@ def preflight_switch(
         "ready_for_execution": False,
         "recommendation": (
             "switch_candidate" if preflight_passed else
-            "hold" if policy_ready and risk_result.recommended_action == "require_approval"
-            else "deny" if not policy_ready or risk_result.recommended_action == "block"
+            "hold" if enforcement.decision == "hold"
+            else "deny" if enforcement.decision == "deny"
             else "hold"
         ),
         "execution_mode": "recommendation_only",
