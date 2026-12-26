@@ -227,10 +227,10 @@ class HiddenRouteEngine:
         elif signal.event_type == "agent_health" and signal.agent_health != "healthy":
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Agent health is unhealthy; isolate before further actions", matched.rule_id if matched else None, False)
-        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= pep.risk_engine.critical_threshold:
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= getattr(pep.risk_engine, "critical_threshold", 75):
             selected_action = "block"
             enforcement = EnforcementResult("deny", "Trusted risk score reached the critical threshold", matched.rule_id if matched else None, False)
-        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= pep.risk_engine.high_threshold:
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= getattr(pep.risk_engine, "high_threshold", 50):
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Trusted risk score requires an approval assessment", matched.rule_id if matched else None, False)
         elif matched and matched.route_action == "block":
