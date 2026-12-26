@@ -81,7 +81,10 @@ def test_ed25519_workload_signature_rejects_payload_tampering(monkeypatch):
 
 def test_ed25519_workload_signature_rejects_unprovisioned_or_revoked_key(monkeypatch):
     private_key, _ = _key_pair()
-    monkeypatch.setenv("HC_AGENT_PUBLIC_KEYS", json.dumps({"agent:ed25519": {}}))
+    monkeypatch.setenv(
+        "HC_AGENT_PUBLIC_KEYS",
+        json.dumps({"agent:ed25519": {"key-active": _key_pair()[1]}}),
+    )
     auth = Ed25519WorkloadAuthenticator(replay_store=MemoryReplayStore())
     timestamp, nonce, signature = _signed(
         private_key, "agent:ed25519", "key-revoked", {"action": "read"}
