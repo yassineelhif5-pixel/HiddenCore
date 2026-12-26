@@ -66,10 +66,32 @@ class ApprovalProof:
 
 
 @dataclass(frozen=True)
+class PDPDecisionProof:
+    decision_id: str
+    subject: str
+    action: str
+    resource: str
+    decision: str
+    reason: str
+    policy_id: str | None
+    issued_at: int
+    expires_at: int
+    signature_algorithm: str
+    key_id: str | None
+    request_id: str
+    request_digest: str
+    policy_version: str
+    signature: str
+    approval_waived: bool = False
+    approval_required: bool = False
+
+
+@dataclass(frozen=True)
 class VerifierAttestation:
     attestation_id: str
     request_id: str
     request_digest: str
+    pdp_decision_id: str
     workload_id: str
     approver_id: str | None
     action: str
@@ -132,12 +154,35 @@ def approval_proof_payload(proof: ApprovalProof) -> dict[str, Any]:
     }
 
 
+def pdp_decision_payload(proof: PDPDecisionProof) -> dict[str, Any]:
+    """Canonical payload shared with the Ed25519 SignedDecision format."""
+    return {
+        "decision_id": proof.decision_id,
+        "subject": proof.subject,
+        "action": proof.action,
+        "resource": proof.resource,
+        "decision": proof.decision,
+        "reason": proof.reason,
+        "policy_id": proof.policy_id,
+        "issued_at": proof.issued_at,
+        "expires_at": proof.expires_at,
+        "signature_algorithm": proof.signature_algorithm,
+        "key_id": proof.key_id,
+        "request_id": proof.request_id,
+        "request_digest": proof.request_digest,
+        "policy_version": proof.policy_version,
+        "approval_waived": proof.approval_waived,
+        "approval_required": proof.approval_required,
+    }
+
+
 def attestation_payload(attestation: VerifierAttestation) -> dict[str, Any]:
     return {
         "protocol": "HC-TRIAD-C-V1",
         "attestation_id": attestation.attestation_id,
         "request_id": attestation.request_id,
         "request_digest": attestation.request_digest,
+        "pdp_decision_id": attestation.pdp_decision_id,
         "workload_id": attestation.workload_id,
         "approver_id": attestation.approver_id,
         "action": attestation.action,
@@ -162,6 +207,15 @@ def sign_approval_proof(proof: ApprovalProof, private_seed: str) -> str:
     return base64.urlsafe_b64encode(key.sign(_canonical(approval_proof_payload(proof)))).decode().rstrip("=")
 
 
+def sign_pdp_decision_proof(proof: PDPDecisionProof, private_seed: str) -> str:
+    """Signing helper for the policy decision issuer; private key stays with the PDP."""
+    key = Ed25519PrivateKey.from_private_bytes(_decode_key(private_seed, 32))
+    signature = base64.urlsafe_b64encode(
+        key.sign(_canonical(pdp_decision_payload(proof)))
+    ).decode().rstrip("=")
+    return "ed25519=" + signature
+
+
 class HCTriadVerifier:
     """Verify A and optional B proofs, then sign an independently verifiable C attestation."""
 
@@ -170,6 +224,7 @@ class HCTriadVerifier:
         *,
         workload_public_keys: Mapping[tuple[str, str], str],
         approval_public_keys: Mapping[tuple[str, str], str],
+        pdp_public_keys: Mapping[str, str],
         verifier_key_id: str,
         verifier_private_seed: str,
         replay_store: ReplayStore | None = None,
@@ -181,6 +236,7 @@ class HCTriadVerifier:
             raise ValueError("Invalid verifier key ID")
         self.workload_public_keys = dict(workload_public_keys)
         self.approval_public_keys = dict(approval_public_keys)
+        self.pdp_public_keys = dict(pdp_public_keys)
         self.verifier_key_id = verifier_key_id
         self.verifier_private_key = Ed25519PrivateKey.from_private_bytes(
             _decode_key(verifier_private_seed, 32)
@@ -218,11 +274,9 @@ class HCTriadVerifier:
         self,
         workload_proof: WorkloadProof,
         *,
-        pdp_decision: str,
+        pdp_proof: PDPDecisionProof,
         expected_policy_version: str,
-        approval_required: bool,
         approval_proof: ApprovalProof | None = None,
-        policy_waives_approval: bool = False,
         expected_previous_chain_hash: str | None = None,
     ) -> VerifierAttestation:
         """Return C's signed attestation only after all required proofs validate."""
@@ -255,8 +309,39 @@ class HCTriadVerifier:
             workload_key, proof.signature, _canonical(workload_proof_payload(proof))
         )
 
+        decision_proof = pdp_proof
+        if (
+            decision_proof.subject != proof.workload_id
+            or decision_proof.action != proof.action
+            or decision_proof.resource != proof.resource
+            or decision_proof.request_id != proof.request_id
+            or decision_proof.request_digest != proof.request_digest
+            or decision_proof.policy_version != proof.policy_version
+            or decision_proof.decision not in {"allow", "deny", "hold"}
+            or decision_proof.signature_algorithm != "ed25519"
+            or not decision_proof.key_id
+            or not _KEY_ID.fullmatch(decision_proof.key_id)
+        ):
+            raise TriadVerificationError("pdp_decision_scope_or_algorithm_mismatch")
+        self._validate_time(
+            decision_proof.issued_at,
+            decision_proof.expires_at,
+            "pdp_decision_expired",
+        )
+        if not decision_proof.signature.startswith("ed25519="):
+            raise TriadVerificationError("invalid_signature_encoding")
+        self._verify_signature(
+            self.pdp_public_keys.get(decision_proof.key_id),
+            decision_proof.signature.removeprefix("ed25519="),
+            _canonical(pdp_decision_payload(decision_proof)),
+        )
+
         approver_id: str | None = None
-        if approval_required and not policy_waives_approval and approval_proof is None:
+        if (
+            decision_proof.approval_required
+            and not decision_proof.approval_waived
+            and approval_proof is None
+        ):
             raise TriadVerificationError("approval_required")
         if approval_proof is not None:
             approval = approval_proof
@@ -299,12 +384,13 @@ class HCTriadVerifier:
         except ReplayStoreUnavailable as exc:
             raise TriadVerificationError("replay_store_unavailable") from exc
 
-        decision = "allow" if pdp_decision == "allow" else "deny"
+        decision = "allow" if decision_proof.decision == "allow" else "deny"
         now = int(self.clock())
         unsigned = VerifierAttestation(
             attestation_id=str(uuid4()),
             request_id=proof.request_id,
             request_digest=proof.request_digest,
+            pdp_decision_id=decision_proof.decision_id,
             workload_id=proof.workload_id,
             approver_id=approver_id,
             action=proof.action,
@@ -330,6 +416,9 @@ def verify_attestation(
     expected_action: str,
     expected_resource: str,
     expected_policy_version: str,
+    expected_request_id: str | None = None,
+    expected_pdp_decision_id: str | None = None,
+    expected_workload_id: str | None = None,
     clock=None,
 ) -> bool:
     """PEP-side C attestation verification; returns False for every invalid condition."""

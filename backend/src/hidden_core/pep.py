@@ -6,9 +6,8 @@ import hashlib
 import hmac
 import json
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
-import re
 from typing import Any
 from uuid import uuid4
 
@@ -18,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
+from hidden_core.triad import VerifierAttestation, verify_attestation
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,11 @@ class SignedDecision:
     signature: str
     signature_algorithm: str = "hmac-sha256"
     key_id: str | None = None
+    request_id: str | None = None
+    request_digest: str | None = None
+    policy_version: str | None = None
+    approval_waived: bool = False
+    approval_required: bool = False
 
 
 def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
@@ -54,23 +59,23 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
         "expires_at": decision.expires_at,
         "signature_algorithm": decision.signature_algorithm,
         "key_id": decision.key_id,
+        "request_id": decision.request_id,
+        "request_digest": decision.request_digest,
+        "policy_version": decision.policy_version,
+        "approval_waived": decision.approval_waived,
+        "approval_required": decision.approval_required,
     }
 
 
 def _decode_key(encoded: str, expected_length: int) -> bytes:
-    if not isinstance(encoded, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
-        raise ValueError("Ed25519 values must use unpadded base64url encoding")
     try:
         padded = encoded + "=" * (-len(encoded) % 4)
         raw = base64.b64decode(padded, altchars=b"-_", validate=True)
     except (ValueError, base64.binascii.Error) as exc:
-        raise ValueError("Invalid base64url Ed25519 value") from exc
+        raise ValueError("Invalid base64url Ed25519 key") from exc
     if len(raw) != expected_length:
-        raise ValueError(f"Ed25519 value must contain exactly {expected_length} bytes")
+        raise ValueError(f"Ed25519 key must contain exactly {expected_length} bytes")
     return raw
-
-
-_KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
 def sign_decision(
@@ -87,6 +92,11 @@ def sign_decision(
     algorithm: str = "hmac-sha256",
     ed25519_private_key: str | None = None,
     key_id: str | None = None,
+    request_id: str | None = None,
+    request_digest: str | None = None,
+    policy_version: str | None = None,
+    approval_waived: bool = False,
+    approval_required: bool = False,
 ) -> SignedDecision:
     issued_at = int(time.time()) if now is None else now
     unsigned = SignedDecision(
@@ -94,6 +104,8 @@ def sign_decision(
         decision=decision, reason=reason, policy_id=policy_id, issued_at=issued_at,
         expires_at=issued_at + max(1, min(30, ttl_seconds)), signature="",
         signature_algorithm=algorithm, key_id=key_id,
+        request_id=request_id, request_digest=request_digest, policy_version=policy_version,
+        approval_waived=approval_waived, approval_required=approval_required,
     )
     raw = json.dumps(_decision_payload(unsigned), sort_keys=True, separators=(",", ":")).encode()
     if algorithm == "hmac-sha256":
@@ -101,8 +113,8 @@ def sign_decision(
             raise ValueError("HMAC decision signing key is required")
         signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     elif algorithm == "ed25519":
-        if not ed25519_private_key or not key_id or not _KEY_ID_PATTERN.fullmatch(key_id):
-            raise ValueError("Ed25519 decision signing requires a valid key ID and private key")
+        if not ed25519_private_key or not key_id:
+            raise ValueError("Ed25519 decision signing requires a private key and key ID")
         private_key = Ed25519PrivateKey.from_private_bytes(_decode_key(ed25519_private_key, 32))
         signature = "ed25519=" + base64.urlsafe_b64encode(private_key.sign(raw)).decode().rstrip("=")
     else:
@@ -176,7 +188,10 @@ class PermitVerifier:
     def execute(
         self, decision: SignedDecision, *, secret: str | None, subject: str, action: str,
         resource: str, operation: Callable[[], Any],
-        ed25519_public_keys: Mapping[str, str] | None = None,
+        ed25519_public_key: str | None = None,
+        triad_attestation: VerifierAttestation | None = None,
+        triad_verifier_public_key: str | None = None,
+        require_triad_attestation: bool = False,
     ) -> EnforcementResult:
         if decision.decision != "allow":
             return EnforcementResult(decision.decision, decision.reason, decision.policy_id, False)
@@ -195,17 +210,10 @@ class PermitVerifier:
             expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
             valid_signature = hmac.compare_digest(expected, decision.signature)
         elif decision.signature_algorithm == "ed25519":
-            if (
-                not ed25519_public_keys
-                or not decision.key_id
-                or not _KEY_ID_PATTERN.fullmatch(decision.key_id)
-                or decision.key_id not in ed25519_public_keys
-                or not decision.signature.startswith("ed25519=")
-            ):
+            if not ed25519_public_key or not decision.key_id:
                 return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
             try:
-                trusted_encoded_key = ed25519_public_keys[decision.key_id]
-                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_encoded_key, 32))
+                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(ed25519_public_key, 32))
                 signature_bytes = _decode_key(decision.signature.removeprefix("ed25519="), 64)
                 public_key.verify(signature_bytes, raw)
                 valid_signature = True
@@ -215,6 +223,41 @@ class PermitVerifier:
             return EnforcementResult("deny", "permit_signature_algorithm_unsupported", decision.policy_id, False)
         if not valid_signature:
             return EnforcementResult("deny", "permit_signature_invalid", decision.policy_id, False)
+        if require_triad_attestation:
+            if decision.signature_algorithm != "ed25519":
+                return EnforcementResult(
+                    "deny", "triad_requires_ed25519_permit", decision.policy_id, False
+                )
+            if (
+                triad_attestation is None
+                or not triad_verifier_public_key
+                or not decision.request_id
+                or not decision.request_digest
+                or not decision.policy_version
+            ):
+                return EnforcementResult(
+                    "deny", "triad_attestation_required", decision.policy_id, False
+                )
+            if (
+                triad_attestation.request_id != decision.request_id
+                or triad_attestation.workload_id != subject
+                or triad_attestation.expires_at > decision.expires_at
+                or not verify_attestation(
+                    triad_attestation,
+                    verifier_public_key=triad_verifier_public_key,
+                    expected_request_id=decision.request_id,
+                    expected_workload_id=subject,
+                    expected_pdp_decision_id=decision.decision_id,
+                    expected_request_digest=decision.request_digest,
+                    expected_action=action,
+                    expected_resource=resource,
+                    expected_policy_version=decision.policy_version,
+                    clock=self.clock,
+                )
+            ):
+                return EnforcementResult(
+                    "deny", "triad_attestation_invalid_or_mismatched", decision.policy_id, False
+                )
         try:
             accepted = self.replay_store.consume_once(
                 f"permit:{decision.decision_id}", max(1, decision.expires_at - now)

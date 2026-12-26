@@ -1,5 +1,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
+import hashlib
+import json
 import os
 import secrets
 import httpx
@@ -280,6 +282,13 @@ def authorize_protected_operation(
     if decision_algorithm not in {"hmac-sha256", "ed25519"}:
         raise HTTPException(status_code=503, detail="Unsupported PEP decision signature algorithm")
     payload = request.model_dump(mode="json")
+    request_id = x_hc_nonce
+    request_digest = hashlib.sha256(
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    ).hexdigest()
+    policy_version = os.getenv("HC_POLICY_VERSION", "policy-v1").strip() or "policy-v1"
     try:
         if x_hc_signature_algorithm == "hmac-sha256":
             if ed25519_is_required(x_hc_agent_id):
@@ -335,6 +344,9 @@ def authorize_protected_operation(
             algorithm=decision_algorithm,
             ed25519_private_key=decision_private_key or None,
             key_id=decision_key_id or None,
+            request_id=request_id,
+            request_digest=request_digest,
+            policy_version=policy_version,
         )
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=503, detail="PEP decision signing configuration is invalid") from exc
