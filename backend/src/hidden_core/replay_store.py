@@ -63,13 +63,12 @@ class RedisReplayStore:
         if ttl_seconds <= 0:
             raise ValueError("ttl_seconds must be positive")
         digest = hashlib.sha256(key.encode()).hexdigest()
+        from redis.exceptions import RedisError
+
         try:
             result = self.client.set(self.prefix + digest, "1", nx=True, ex=ttl_seconds)
-        except Exception as exc:
-            from redis.exceptions import RedisError
-            if isinstance(exc, RedisError):
-                raise ReplayStoreUnavailable("Redis replay store is unavailable") from exc
-            raise
+        except RedisError as exc:
+            raise ReplayStoreUnavailable("Redis replay store is unavailable") from exc
         return bool(result)
 
 
