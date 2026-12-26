@@ -41,10 +41,10 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Bounded in-process rate-limit identity state.
 - [x] Security response headers and private static-asset browser caching.
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
-- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (single process only).
+- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (shared Redis store when configured; process-local memory fallback).
 - [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.
 - [ ] mTLS workload identity, certificate lifecycle automation and revocation.
-- [x] HMAC-signed request envelopes, timestamp validation and in-process nonce/replay protection.
+- [x] HMAC-signed request envelopes and timestamp validation.
 - [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
 - [ ] Ed25519 signed request envelopes and independent HC-TRIAD verifier.
 - [ ] Distributed rate limiting and gateway/WAF integration.
