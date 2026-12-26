@@ -85,8 +85,9 @@ Status reflects the code in this repository, not a production deployment or secu
 
 - [x] `/ghost` read-only simulation skill.
 - [x] `/switch` policy-aware failover preflight skill.
-- [ ] Integrate skills with live policy, risk and resilience APIs.
-- [ ] Add end-to-end agent-host tests and supported host installation guidance.
+- [x] Integrate `/ghost` and `/switch` with live policy, risk and read-only resilience APIs.
+- [x] Add authenticated API and MCP tools with end-to-end dry-run tests and host installation guidance.
+- [ ] Add real provider adapters, trusted live-switch orchestration, canary and rollback enforcement.
 
 ## 0.8 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD
 
@@ -95,7 +96,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Configuration drift detection.
 - [ ] Durable checkpoints and recovery orchestration.
 - [ ] Compensating actions for non-transactional workflows.
-- [ ] Implement and independently test the three-identity cryptographic protocol.
+- [x] Initial HC-TRIAD cryptographic library with A/B Ed25519 proofs, signed PDP decisions and C attestations.
+- [ ] Separately deploy Identity C verifier and enforce attestation at all resource and LLM egress PEPs.
 
 ## Production-readiness gate
 
