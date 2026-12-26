@@ -77,6 +77,7 @@ $("route-add").addEventListener("click",()=>{
   resource_prefix:$("route-resource").value.trim()||null,
   min_status_code:Math.max(400,Math.min(599,threshold)),
   min_latency_ms:threshold,min_risk_score:Math.min(100,threshold),
+  content_verification:"failed",agent_health:"degraded",max_failure_count:1,
   target_model_id:targetModel||null,target_language:targetLanguage||null
  };
  renderRouteRules();$("route-status").textContent="Règle ajoutée localement. Enregistrez pour l'appliquer.";
