@@ -104,8 +104,6 @@ def sign_decision(
     return SignedDecision(**{**_decision_payload(unsigned), "signature": signature})
 
 
-
-
 class PolicyEnforcementPoint:
     """Reusable PEP: DENY/HOLD never invoke the protected callback."""
 
@@ -170,7 +168,7 @@ class PermitVerifier:
         self.replay_store = replay_store or build_replay_store()
 
     def execute(
-        self, decision: SignedDecision, *, secret: str, subject: str, action: str,
+        self, decision: SignedDecision, *, secret: str | None, subject: str, action: str,
         resource: str, operation: Callable[[], Any],
         ed25519_public_key: str | None = None,
     ) -> EnforcementResult:
