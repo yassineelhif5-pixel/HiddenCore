@@ -24,6 +24,22 @@ class GhostSimulationRequest(EvaluationRequest):
     health_entity_id: str | None = Field(default=None, min_length=1, max_length=160)
 
     @model_validator(mode="after")
+    def validate_technical_context(self):
+        allowed = {
+            "environment", "tenant_id", "region", "channel", "request_type",
+            "data_classification", "priority", "model_id", "provider_id",
+            "latency_ms", "token_count", "cost_estimate", "request_size_bytes",
+        }
+        for key, value in self.context.items():
+            if key not in allowed:
+                raise ValueError("Ghost context accepts technical metadata keys only")
+            if not isinstance(value, (str, int, float, bool, type(None))):
+                raise ValueError("Ghost context values must be scalar technical metadata")
+            if isinstance(value, str) and len(value) > 256:
+                raise ValueError("Ghost context strings must not exceed 256 characters")
+        return self
+
+    @model_validator(mode="after")
     def validate_risk_scope(self):
         if self.risk is not None and (
             self.risk.agent_id != self.subject
