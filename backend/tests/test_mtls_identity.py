@@ -1,7 +1,9 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
+from hidden_core.main import app
 from hidden_core.shield import ShieldHiddenCore
 
 
@@ -84,3 +86,27 @@ def test_quarantined_agent_is_rejected_even_with_valid_certificate(monkeypatch):
     _configure(monkeypatch)
     monkeypatch.setenv("HC_BLOCKED_AGENT_IDS", AGENT)
     assert not ShieldHiddenCore.validate_agent(AGENT, f"Bearer {TOKEN}", FINGERPRINT)
+
+
+def test_mtls_api_boundary_requires_gateway_verified_certificate(monkeypatch):
+    _configure(monkeypatch)
+    request = {
+        "subject": AGENT,
+        "action": "document.read",
+        "resource": "document:123",
+        "context": {"environment": "test"},
+    }
+    client = TestClient(app)
+    headers = {
+        "X-HC-Agent-ID": AGENT,
+        "Authorization": f"Bearer {TOKEN}",
+    }
+    rejected = client.post("/v1/policies/evaluate", json=request, headers=headers)
+    assert rejected.status_code == 403
+
+    accepted = client.post(
+        "/v1/policies/evaluate",
+        json=request,
+        headers={**headers, "X-HC-Client-Cert-Fingerprint": FINGERPRINT},
+    )
+    assert accepted.status_code == 200
