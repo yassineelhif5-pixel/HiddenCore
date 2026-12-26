@@ -109,6 +109,8 @@ class VerifierAttestation:
 
 
 def _decode_key(encoded: str, expected_length: int) -> bytes:
+    if not isinstance(encoded, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
+        raise TriadVerificationError("invalid_key_encoding")
     try:
         padded = encoded + "=" * (-len(encoded) % 4)
         raw = base64.b64decode(padded, altchars=b"-_", validate=True)
@@ -132,9 +134,13 @@ class TriadKeyRegistry:
                 raise ValueError("Trust registry keys must be (identity_type, identity_id, key_id)")
             identity_type, identity_id, key_id = identity
             if (
-                identity_type not in self.IDENTITY_TYPES
+                not isinstance(identity_type, str)
+                or identity_type not in self.IDENTITY_TYPES
+                or not isinstance(identity_id, str)
                 or not _ID.fullmatch(identity_id)
+                or not isinstance(key_id, str)
                 or not _KEY_ID.fullmatch(key_id)
+                or not isinstance(metadata, Mapping)
             ):
                 raise ValueError("Trust registry contains an invalid identity or key ID")
             item = dict(metadata)
@@ -560,8 +566,15 @@ def verify_attestation(
         or attestation.action != expected_action
         or attestation.resource != expected_resource
         or attestation.policy_version != expected_policy_version
+        or (expected_request_id is not None and attestation.request_id != expected_request_id)
+        or (
+            expected_pdp_decision_id is not None
+            and attestation.pdp_decision_id != expected_pdp_decision_id
+        )
+        or (expected_workload_id is not None and attestation.workload_id != expected_workload_id)
         or attestation.issued_at > now
         or attestation.expires_at <= now
+        or attestation.expires_at <= attestation.issued_at
         or attestation.expires_at - attestation.issued_at > 15
         or not _ID.fullmatch(attestation.verifier_id)
         or not _KEY_ID.fullmatch(attestation.verifier_key_id)
