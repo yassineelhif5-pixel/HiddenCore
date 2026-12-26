@@ -60,9 +60,9 @@ jobs:
           HC_ACCESS_USER: ci
           HC_ACCESS_PASSWORD_HASH: '$2a$14$ci-placeholder-not-a-real-password-hash'
         run: |
-          docker run --rm \\
-            -e HC_PUBLIC_HOST -e HC_ACCESS_USER -e HC_ACCESS_PASSWORD_HASH \\
-            -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \\
+          docker run --rm \
+            -e HC_PUBLIC_HOST -e HC_ACCESS_USER -e HC_ACCESS_PASSWORD_HASH \
+            -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty
       - name: Check dashboard JavaScript syntax
         run: |
