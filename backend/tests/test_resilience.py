@@ -35,28 +35,30 @@ def test_resilience_opens_breaker_after_consecutive_failures():
 
 def test_resilience_breaker_recovers_only_after_probe_successes():
     engine = ResilienceEngine(min_samples=6, cooldown_seconds=5, recovery_successes=3)
-    now = datetime.now(UTC)
-    for i in range(12):
+    clock_now = [datetime.now(UTC)]
+    engine = ResilienceEngine(
+        min_samples=6, cooldown_seconds=5, recovery_successes=3,
+        clock=lambda: clock_now[0],
+    )
+    for _ in range(12):
         engine.observe(RuntimeObservation(
-            entity_id="storage-x", entity_type="resource", success=True,
-            latency_ms=25, timestamp=now + timedelta(seconds=i)
+            entity_id="storage-x", entity_type="resource", success=True, latency_ms=25
         ))
-    for i in range(5):
+    for _ in range(5):
         result = engine.observe(RuntimeObservation(
             entity_id="storage-x", entity_type="resource", success=False,
-            latency_ms=80, timestamp=now + timedelta(seconds=20+i)
+            latency_ms=80,
         ))
     assert result["circuit_breaker"] == "open"
 
-    for i in range(2):
+    clock_now[0] += timedelta(seconds=6)
+    for _ in range(2):
         result = engine.observe(RuntimeObservation(
-            entity_id="storage-x", entity_type="resource", success=True,
-            latency_ms=25, timestamp=now + timedelta(seconds=40+i)
+            entity_id="storage-x", entity_type="resource", success=True, latency_ms=25
         ))
         assert result["circuit_breaker"] == "half_open"
     result = engine.observe(RuntimeObservation(
-        entity_id="storage-x", entity_type="resource", success=True,
-        latency_ms=25, timestamp=now + timedelta(seconds=42)
+        entity_id="storage-x", entity_type="resource", success=True, latency_ms=25
     ))
     assert result["circuit_breaker"] == "closed"
 
@@ -132,3 +134,19 @@ def test_resilience_ewma_detects_sustained_latency_degradation():
     assert result["latency_ewma_ratio"] > 1.5
     assert "latency_trend_degradation" in result["signals"]
     assert result["score"] >= 40
+
+
+def test_resilience_caller_timestamp_cannot_bypass_breaker_cooldown():
+    clock_now = [datetime.now(UTC)]
+    engine = ResilienceEngine(min_samples=6, cooldown_seconds=30, clock=lambda: clock_now[0])
+    for _ in range(5):
+        result = engine.observe(RuntimeObservation(
+            entity_id="clock-guard", entity_type="agent",
+            success=False, latency_ms=100, timestamp=clock_now[0] + timedelta(days=5),
+        ))
+    assert result["circuit_breaker"] == "open"
+    result = engine.observe(RuntimeObservation(
+        entity_id="clock-guard", entity_type="agent",
+        success=True, latency_ms=10, timestamp=clock_now[0] + timedelta(days=10),
+    ))
+    assert result["circuit_breaker"] == "open"
