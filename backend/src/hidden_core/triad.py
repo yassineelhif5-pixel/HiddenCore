@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
+import secrets
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
@@ -16,6 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
@@ -100,11 +103,14 @@ class VerifierAttestation:
     policy_version: str
     issued_at: int
     expires_at: int
+    verifier_id: str
     verifier_key_id: str
     signature: str
 
 
 def _decode_key(encoded: str, expected_length: int) -> bytes:
+    if not isinstance(encoded, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
+        raise TriadVerificationError("invalid_key_encoding")
     try:
         padded = encoded + "=" * (-len(encoded) % 4)
         raw = base64.b64decode(padded, altchars=b"-_", validate=True)
@@ -113,6 +119,101 @@ def _decode_key(encoded: str, expected_length: int) -> bytes:
     if len(raw) != expected_length:
         raise TriadVerificationError("invalid_key_length")
     return raw
+
+
+
+class TriadKeyRegistry:
+    """Versioned public-key trust snapshot with explicit validity and revocation windows."""
+
+    IDENTITY_TYPES = frozenset({"workload", "approval", "pdp", "verifier"})
+
+    def __init__(self, entries: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> None:
+        self._entries: dict[tuple[str, str, str], dict[str, Any]] = {}
+        for identity, metadata in entries.items():
+            if len(identity) != 3:
+                raise ValueError("Trust registry keys must be (identity_type, identity_id, key_id)")
+            identity_type, identity_id, key_id = identity
+            if (
+                not isinstance(identity_type, str)
+                or identity_type not in self.IDENTITY_TYPES
+                or not isinstance(identity_id, str)
+                or not _ID.fullmatch(identity_id)
+                or not isinstance(key_id, str)
+                or not _KEY_ID.fullmatch(key_id)
+                or not isinstance(metadata, Mapping)
+            ):
+                raise ValueError("Trust registry contains an invalid identity or key ID")
+            item = dict(metadata)
+            public_key = item.get("public_key")
+            if not isinstance(public_key, str):
+                raise TypeError("Trust registry public_key must be a base64url string")
+            _decode_key(public_key, 32)
+            for field in ("not_before", "not_after", "revoked_at"):
+                value = item.get(field)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
+                    raise TypeError(f"Trust registry {field} must be an integer timestamp or null")
+            if (
+                item.get("not_before") is not None
+                and item.get("not_after") is not None
+                and item["not_after"] <= item["not_before"]
+            ):
+                raise ValueError("Trust registry key validity window is empty")
+            self._entries[(identity_type, identity_id, key_id)] = item
+
+    @classmethod
+    def from_json(cls, raw: str) -> TriadKeyRegistry:
+        try:
+            document = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError("HC_TRIAD_TRUST_REGISTRY must be valid JSON") from exc
+        if (
+            not isinstance(document, dict)
+            or isinstance(document.get("version"), bool)
+            or not isinstance(document.get("version"), int)
+            or document.get("version") != 1
+            or not isinstance(document.get("keys"), dict)
+            or set(document) != {"version", "keys"}
+        ):
+            raise ValueError("HC_TRIAD_TRUST_REGISTRY must use schema version 1")
+        entries: dict[tuple[str, str, str], Mapping[str, Any]] = {}
+        for identity_type, identities in document["keys"].items():
+            if identity_type not in cls.IDENTITY_TYPES or not isinstance(identities, dict):
+                raise ValueError("Trust registry contains an unsupported identity type")
+            for identity_id, key_map in identities.items():
+                if not isinstance(key_map, dict) or not key_map:
+                    raise TypeError("Each trusted identity must contain at least one key")
+                for key_id, metadata in key_map.items():
+                    if not isinstance(metadata, dict):
+                        raise TypeError("Trust registry key metadata must be an object")
+                    if set(metadata) - {"public_key", "not_before", "not_after", "revoked_at"}:
+                        raise ValueError("Trust registry key metadata contains unknown fields")
+                    entries[(identity_type, identity_id, key_id)] = metadata
+        return cls(entries)
+
+    @classmethod
+    def from_env(cls, variable: str = "HC_TRIAD_TRUST_REGISTRY") -> TriadKeyRegistry:
+        raw = os.getenv(variable, "").strip()
+        if not raw:
+            raise ValueError(f"{variable} is not configured")
+        return cls.from_json(raw)
+
+    def resolve(
+        self, identity_type: str, identity_id: str, key_id: str, *, now: int | None = None
+    ) -> str:
+        current = int(time.time()) if now is None else int(now)
+        entry = self._entries.get((identity_type, identity_id, key_id))
+        if entry is None:
+            raise TriadVerificationError("identity_key_not_trusted")
+        not_before = entry.get("not_before")
+        not_after = entry.get("not_after")
+        revoked_at = entry.get("revoked_at")
+        if (
+            (not_before is not None and current < not_before)
+            or (not_after is not None and current >= not_after)
+            or (revoked_at is not None and current >= revoked_at)
+        ):
+            raise TriadVerificationError("identity_key_inactive")
+        return entry["public_key"]
 
 
 def _canonical(value: Mapping[str, Any]) -> bytes:
@@ -191,6 +292,7 @@ def attestation_payload(attestation: VerifierAttestation) -> dict[str, Any]:
         "policy_version": attestation.policy_version,
         "issued_at": attestation.issued_at,
         "expires_at": attestation.expires_at,
+        "verifier_id": attestation.verifier_id,
         "verifier_key_id": attestation.verifier_key_id,
     }
 
@@ -222,9 +324,11 @@ class HCTriadVerifier:
     def __init__(
         self,
         *,
-        workload_public_keys: Mapping[tuple[str, str], str],
-        approval_public_keys: Mapping[tuple[str, str], str],
-        pdp_public_keys: Mapping[str, str],
+        workload_public_keys: Mapping[tuple[str, str], str] | None = None,
+        approval_public_keys: Mapping[tuple[str, str], str] | None = None,
+        pdp_public_keys: Mapping[str, str] | None = None,
+        trust_registry: TriadKeyRegistry | None = None,
+        verifier_id: str = "hc-triad-verifier",
         verifier_key_id: str,
         verifier_private_seed: str,
         replay_store: ReplayStore | None = None,
@@ -232,17 +336,31 @@ class HCTriadVerifier:
         max_proof_ttl_seconds: int = 30,
         attestation_ttl_seconds: int = 10,
     ) -> None:
-        if not _KEY_ID.fullmatch(verifier_key_id):
-            raise ValueError("Invalid verifier key ID")
-        self.workload_public_keys = dict(workload_public_keys)
-        self.approval_public_keys = dict(approval_public_keys)
-        self.pdp_public_keys = dict(pdp_public_keys)
+        if not _KEY_ID.fullmatch(verifier_key_id) or not _ID.fullmatch(verifier_id):
+            raise ValueError("Invalid verifier identity or key ID")
+        self.workload_public_keys = dict(workload_public_keys or {})
+        self.approval_public_keys = dict(approval_public_keys or {})
+        self.pdp_public_keys = dict(pdp_public_keys or {})
+        self.trust_registry = trust_registry
+        self.verifier_id = verifier_id
         self.verifier_key_id = verifier_key_id
         self.verifier_private_key = Ed25519PrivateKey.from_private_bytes(
             _decode_key(verifier_private_seed, 32)
         )
         self.replay_store = replay_store or build_replay_store()
         self.clock = clock or time.time
+        if self.trust_registry:
+            trusted_verifier_key = self.trust_registry.resolve(
+                "verifier", self.verifier_id, self.verifier_key_id, now=int(self.clock())
+            )
+            derived_public_key = base64.urlsafe_b64encode(
+                self.verifier_private_key.public_key().public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                )
+            ).decode().rstrip("=")
+            if not secrets.compare_digest(trusted_verifier_key, derived_public_key):
+                raise ValueError("Verifier private key does not match the trusted public key")
         self.max_proof_ttl_seconds = max(1, min(60, max_proof_ttl_seconds))
         self.attestation_ttl_seconds = max(1, min(15, attestation_ttl_seconds))
 
@@ -304,7 +422,13 @@ class HCTriadVerifier:
             and proof.previous_chain_hash != expected_previous_chain_hash
         ):
             raise TriadVerificationError("chain_continuity_mismatch")
-        workload_key = self.workload_public_keys.get((proof.workload_id, proof.key_id))
+        workload_key = (
+            self.trust_registry.resolve(
+                "workload", proof.workload_id, proof.key_id, now=int(self.clock())
+            )
+            if self.trust_registry
+            else self.workload_public_keys.get((proof.workload_id, proof.key_id))
+        )
         self._verify_signature(
             workload_key, proof.signature, _canonical(workload_proof_payload(proof))
         )
@@ -330,8 +454,15 @@ class HCTriadVerifier:
         )
         if not decision_proof.signature.startswith("ed25519="):
             raise TriadVerificationError("invalid_signature_encoding")
+        pdp_key = (
+            self.trust_registry.resolve(
+                "pdp", "pdp", decision_proof.key_id, now=int(self.clock())
+            )
+            if self.trust_registry
+            else self.pdp_public_keys.get(decision_proof.key_id)
+        )
         self._verify_signature(
-            self.pdp_public_keys.get(decision_proof.key_id),
+            pdp_key,
             decision_proof.signature.removeprefix("ed25519="),
             _canonical(pdp_decision_payload(decision_proof)),
         )
@@ -359,8 +490,12 @@ class HCTriadVerifier:
             self._validate_time(
                 approval.issued_at, approval.expires_at, "approval_proof_expired"
             )
-            approval_key = self.approval_public_keys.get(
-                (approval.approver_id, approval.key_id)
+            approval_key = (
+                self.trust_registry.resolve(
+                    "approval", approval.approver_id, approval.key_id, now=int(self.clock())
+                )
+                if self.trust_registry
+                else self.approval_public_keys.get((approval.approver_id, approval.key_id))
             )
             self._verify_signature(
                 approval_key, approval.signature, _canonical(approval_proof_payload(approval))
@@ -399,6 +534,7 @@ class HCTriadVerifier:
             policy_version=proof.policy_version,
             issued_at=now,
             expires_at=now + self.attestation_ttl_seconds,
+            verifier_id=self.verifier_id,
             verifier_key_id=self.verifier_key_id,
             signature="",
         )
@@ -411,7 +547,8 @@ class HCTriadVerifier:
 def verify_attestation(
     attestation: VerifierAttestation,
     *,
-    verifier_public_key: str,
+    verifier_public_key: str | None = None,
+    trust_registry: TriadKeyRegistry | None = None,
     expected_request_digest: str,
     expected_action: str,
     expected_resource: str,
@@ -429,14 +566,31 @@ def verify_attestation(
         or attestation.action != expected_action
         or attestation.resource != expected_resource
         or attestation.policy_version != expected_policy_version
+        or (expected_request_id is not None and attestation.request_id != expected_request_id)
+        or (
+            expected_pdp_decision_id is not None
+            and attestation.pdp_decision_id != expected_pdp_decision_id
+        )
+        or (expected_workload_id is not None and attestation.workload_id != expected_workload_id)
         or attestation.issued_at > now
         or attestation.expires_at <= now
+        or attestation.expires_at <= attestation.issued_at
         or attestation.expires_at - attestation.issued_at > 15
+        or not _ID.fullmatch(attestation.verifier_id)
         or not _KEY_ID.fullmatch(attestation.verifier_key_id)
     ):
         return False
     try:
-        public_key = Ed25519PublicKey.from_public_bytes(_decode_key(verifier_public_key, 32))
+        trusted_key = (
+            trust_registry.resolve(
+                "verifier", attestation.verifier_id, attestation.verifier_key_id, now=now
+            )
+            if trust_registry
+            else verifier_public_key
+        )
+        if not trusted_key:
+            return False
+        public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_key, 32))
         signature = _decode_key(attestation.signature, 64)
         public_key.verify(signature, _canonical(attestation_payload(attestation)))
     except (TriadVerificationError, InvalidSignature):

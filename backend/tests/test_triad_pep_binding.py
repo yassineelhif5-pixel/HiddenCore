@@ -1,4 +1,5 @@
 import base64
+import json
 from dataclasses import replace
 
 from cryptography.hazmat.primitives import serialization
@@ -10,6 +11,7 @@ from hidden_core.triad import (
     ApprovalProof,
     HCTriadVerifier,
     PDPDecisionProof,
+    TriadKeyRegistry,
     WorkloadProof,
     sign_approval_proof,
     sign_workload_proof,
@@ -106,11 +108,22 @@ def _triad_permit_bundle(now=5_000):
         approval_proof=approval,
         expected_previous_chain_hash="e" * 64,
     )
-    return permit, attestation, pdp_public, verifier_public, now
+    registry = TriadKeyRegistry.from_json(json.dumps({
+        "version": 1,
+        "keys": {
+            "pdp": {"pdp": {"pdp-issuer-01": {"public_key": pdp_public}}},
+            "verifier": {
+                "hc-triad-verifier": {
+                    "verifier-01": {"public_key": verifier_public}
+                }
+            },
+        },
+    }))
+    return permit, attestation, registry, now
 
 
 def test_pep_requires_and_validates_matching_triad_attestation():
-    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
+    permit, attestation, registry, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -123,9 +136,8 @@ def test_pep_requires_and_validates_matching_triad_attestation():
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
-        ed25519_public_key=pdp_public,
         triad_attestation=attestation,
-        triad_verifier_public_key=verifier_public,
+        triad_trust_registry=registry,
         require_triad_attestation=True,
     )
     assert result.executed
@@ -133,7 +145,7 @@ def test_pep_requires_and_validates_matching_triad_attestation():
 
 
 def test_pep_fails_closed_when_triad_attestation_is_missing():
-    permit, _, pdp_public, _, now = _triad_permit_bundle()
+    permit, _, registry, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -146,7 +158,7 @@ def test_pep_fails_closed_when_triad_attestation_is_missing():
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
-        ed25519_public_key=pdp_public,
+        triad_trust_registry=registry,
         require_triad_attestation=True,
     )
     assert result.decision == "deny"
@@ -155,7 +167,7 @@ def test_pep_fails_closed_when_triad_attestation_is_missing():
 
 
 def test_pep_rejects_attestation_bound_to_another_request_digest():
-    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
+    permit, attestation, registry, now = _triad_permit_bundle()
     altered = replace(attestation, request_digest="f" * 64)
     verifier = PermitVerifier(
         clock=lambda: now,
@@ -169,9 +181,32 @@ def test_pep_rejects_attestation_bound_to_another_request_digest():
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
-        ed25519_public_key=pdp_public,
         triad_attestation=altered,
-        triad_verifier_public_key=verifier_public,
+        triad_trust_registry=registry,
+        require_triad_attestation=True,
+    )
+    assert result.decision == "deny"
+    assert result.reason == "triad_attestation_invalid_or_mismatched"
+    assert called == []
+
+
+def test_pep_rejects_attestation_bound_to_another_pdp_decision():
+    permit, attestation, registry, now = _triad_permit_bundle()
+    altered = replace(attestation, pdp_decision_id="another-decision")
+    verifier = PermitVerifier(
+        clock=lambda: now,
+        replay_store=MemoryReplayStore(clock=lambda: now),
+    )
+    called = []
+    result = verifier.execute(
+        permit,
+        secret=None,
+        subject="agent:finance",
+        action="document.export",
+        resource="document:invoice-123",
+        operation=lambda: called.append("executed"),
+        triad_attestation=altered,
+        triad_trust_registry=registry,
         require_triad_attestation=True,
     )
     assert result.decision == "deny"
@@ -180,7 +215,7 @@ def test_pep_rejects_attestation_bound_to_another_request_digest():
 
 
 def test_pep_rejects_attestation_for_wrong_workload_or_resource():
-    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
+    permit, attestation, registry, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -193,9 +228,8 @@ def test_pep_rejects_attestation_for_wrong_workload_or_resource():
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
-        ed25519_public_key=pdp_public,
         triad_attestation=attestation,
-        triad_verifier_public_key=verifier_public,
+        triad_trust_registry=registry,
         require_triad_attestation=True,
     )
     assert result.decision == "deny"
