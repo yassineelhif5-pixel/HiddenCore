@@ -43,7 +43,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
 - [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (shared Redis store when configured; process-local memory fallback).
 - [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.
-- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
+- [x] Optional mTLS gateway validation and per-agent leaf-certificate fingerprint binding (bearer token retained).
+- [ ] Automated certificate issuance/renewal, CA lifecycle and distributed revocation.
 - [x] HMAC-signed request envelopes and timestamp validation.
 - [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
 - [x] Initial Ed25519 V2 workload request signatures with key IDs and server-side public-key registry.
