@@ -236,6 +236,7 @@ class PermitVerifier:
                     verifier_public_key=triad_verifier_public_key,
                     expected_request_id=decision.request_id,
                     expected_workload_id=subject,
+                    expected_pdp_decision_id=decision.decision_id,
                     expected_request_digest=decision.request_digest,
                     expected_action=action,
                     expected_resource=resource,
