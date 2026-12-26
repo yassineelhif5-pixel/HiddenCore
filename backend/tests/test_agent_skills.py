@@ -1,10 +1,10 @@
 import json
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 
 from hidden_core.main import app
-from hidden_core.mcp_server import ghost_simulate as mcp_ghost_simulate, switch_preflight as mcp_switch_preflight
 from hidden_core.optimizer import OptimizationRequest
 from hidden_core.policy import Policy, PolicyEngine
 from hidden_core.resilience import ResilienceEngine, RuntimeObservation
@@ -300,7 +300,10 @@ def test_ghost_and_switch_api_endpoints_require_authenticated_agent(monkeypatch)
 
 
 def test_mcp_ghost_tool_uses_read_only_runtime():
-    result = mcp_ghost_simulate(
+    pytest.importorskip("mcp")
+    from hidden_core.mcp_server import ghost_simulate
+
+    result = ghost_simulate(
         subject="agent:invoice-reader",
         action="document.read",
         resource="document:invoice-123",
@@ -312,7 +315,10 @@ def test_mcp_ghost_tool_uses_read_only_runtime():
 
 
 def test_mcp_switch_tool_never_performs_live_switch():
-    result = mcp_switch_preflight(
+    pytest.importorskip("mcp")
+    from hidden_core.mcp_server import switch_preflight
+
+    result = switch_preflight(
         subject="agent:finance",
         target_model_id="model-target",
         resource="model:model-target",
