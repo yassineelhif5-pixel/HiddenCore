@@ -34,7 +34,6 @@ def test_resilience_opens_breaker_after_consecutive_failures():
 
 
 def test_resilience_breaker_recovers_only_after_probe_successes():
-    engine = ResilienceEngine(min_samples=6, cooldown_seconds=5, recovery_successes=3)
     clock_now = [datetime.now(UTC)]
     engine = ResilienceEngine(
         min_samples=6, cooldown_seconds=5, recovery_successes=3,
