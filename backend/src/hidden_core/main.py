@@ -9,7 +9,6 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 from dataclasses import asdict
 
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
