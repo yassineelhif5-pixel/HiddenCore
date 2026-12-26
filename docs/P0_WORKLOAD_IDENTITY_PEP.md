@@ -17,6 +17,25 @@ The signature covers protocol version, agent ID, HTTP method, path, timestamp, n
 
 A nonce is accepted once per agent. Stale timestamps, invalid signatures, quarantined identities, unknown agents and replayed nonces are rejected.
 
+### Ed25519 V2 workload signatures
+
+The authorization endpoint also supports an asymmetric Ed25519 request signature selected with `X-HC-Signature-Algorithm: ed25519`. The request must include `X-HC-Key-ID` and an `X-HC-Signature` value formatted as `ed25519=<base64url-signature>`. The signature covers a canonical, versioned envelope containing the workload ID, key ID, HTTP method, exact path, timestamp, nonce and SHA-256 digest of canonical JSON operation metadata.
+
+Provision public keys only in the HIDDEN CORE server environment using `HC_AGENT_PUBLIC_KEYS`, a JSON object mapping agent IDs to key-ID/public-key maps. Each public key is the base64url-encoded 32-byte raw Ed25519 key. Example shape:
+
+```json
+{
+  "agent:finance": {
+    "finance-2026-01": "BASE64URL_RAW_ED25519_PUBLIC_KEY",
+    "finance-2026-07": "NEXT_BASE64URL_RAW_ED25519_PUBLIC_KEY"
+  }
+}
+```
+
+Private keys remain with workload owners and must never be copied into HIDDEN CORE, source control, logs or browser code. Multiple key IDs allow a controlled overlap during rotation; removing a key ID revokes it. The current Shield perimeter still requires the existing per-agent bearer credential in addition to the Ed25519 signature. This is therefore an additional asymmetric proof, not yet a replacement for bearer authentication or mTLS.
+
+The signed PEP decision returned by the endpoint remains HMAC-SHA256 using `HC_PEP_SIGNING_KEY`; Ed25519-signed decision permits and the full HC-TRIAD verifier are separate future work.
+
 ### Policy Enforcement Point
 
 The `PolicyEnforcementPoint.execute()` library method evaluates the deterministic policy and optional HC-RISK assessment before invoking a protected callback:
