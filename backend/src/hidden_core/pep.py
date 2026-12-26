@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -73,7 +74,7 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
 
 
 def _decode_key(encoded: str, expected_length: int) -> bytes:
-    if not isinstance(encoded, str) or not __import__("re").fullmatch(r"[A-Za-z0-9_-]+", encoded):
+    if not isinstance(encoded, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
         raise ValueError("Ed25519 values must use unpadded base64url encoding")
     try:
         padded = encoded + "=" * (-len(encoded) % 4)
