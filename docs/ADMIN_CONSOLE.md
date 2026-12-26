@@ -2,7 +2,7 @@
 
 ## Access
 
-Open `/admin` on the HIDDEN CORE host. Configure a strong, unique `HC_ADMIN_TOKEN` in the server secret manager/environment before starting the API. The console sends it as an Authorization Bearer token. The browser keeps it in sessionStorage for the current tab session; log out to clear it.
+Open `/admin` on the HIDDEN CORE host. Configure a strong, unique `HC_ADMIN_TOKEN` in the server secret manager/environment before starting the API. The console sends it as an Authorization Bearer token. The browser keeps the token in page memory only; refreshing the page requires signing in again. The token is not written to localStorage or sessionStorage.
 
 If `HC_ADMIN_TOKEN` is missing, administrative endpoints fail closed with HTTP 503. Never put the token in source control, URL parameters, or screenshots. Every other `/v1/*` endpoint requires a separate `HC_API_TOKEN`; when it is missing, the API fails closed with HTTP 503. The public health check and static dashboard remain reachable.
 
