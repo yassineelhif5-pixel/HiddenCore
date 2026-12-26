@@ -17,7 +17,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
-from hidden_core.triad import VerifierAttestation, verify_attestation
+from hidden_core.triad import (
+    TriadKeyRegistry,
+    TriadVerificationError,
+    VerifierAttestation,
+    verify_attestation,
+)
 
 
 @dataclass(frozen=True)
@@ -191,6 +196,7 @@ class PermitVerifier:
         ed25519_public_key: str | None = None,
         triad_attestation: VerifierAttestation | None = None,
         triad_verifier_public_key: str | None = None,
+        triad_trust_registry: TriadKeyRegistry | None = None,
         require_triad_attestation: bool = False,
     ) -> EnforcementResult:
         if decision.decision != "allow":
@@ -210,14 +216,21 @@ class PermitVerifier:
             expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
             valid_signature = hmac.compare_digest(expected, decision.signature)
         elif decision.signature_algorithm == "ed25519":
-            if not ed25519_public_key or not decision.key_id:
+            if not decision.key_id or (not ed25519_public_key and triad_trust_registry is None):
                 return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
             try:
-                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(ed25519_public_key, 32))
+                trusted_pdp_key = (
+                    triad_trust_registry.resolve(
+                        "pdp", "pdp", decision.key_id, now=now
+                    )
+                    if triad_trust_registry
+                    else ed25519_public_key
+                )
+                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_pdp_key, 32))
                 signature_bytes = _decode_key(decision.signature.removeprefix("ed25519="), 64)
                 public_key.verify(signature_bytes, raw)
                 valid_signature = True
-            except (ValueError, InvalidSignature):
+            except (ValueError, InvalidSignature, TriadVerificationError):
                 valid_signature = False
         else:
             return EnforcementResult("deny", "permit_signature_algorithm_unsupported", decision.policy_id, False)
@@ -230,7 +243,7 @@ class PermitVerifier:
                 )
             if (
                 triad_attestation is None
-                or not triad_verifier_public_key
+                or (not triad_verifier_public_key and triad_trust_registry is None)
                 or not decision.request_id
                 or not decision.request_digest
                 or not decision.policy_version
@@ -245,6 +258,7 @@ class PermitVerifier:
                 or not verify_attestation(
                     triad_attestation,
                     verifier_public_key=triad_verifier_public_key,
+                    trust_registry=triad_trust_registry,
                     expected_request_id=decision.request_id,
                     expected_workload_id=subject,
                     expected_pdp_decision_id=decision.decision_id,
