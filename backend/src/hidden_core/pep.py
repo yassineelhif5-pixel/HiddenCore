@@ -91,8 +91,8 @@ def sign_decision(
     )
     raw = json.dumps(_decision_payload(unsigned), sort_keys=True, separators=(",", ":")).encode()
     if algorithm == "hmac-sha256":
-        if not secret or len(secret.encode()) < 32:
-            raise ValueError("HMAC decision key must contain at least 32 bytes")
+        if not secret:
+            raise ValueError("HMAC decision signing key is required")
         signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     elif algorithm == "ed25519":
         if not ed25519_private_key or not key_id:
