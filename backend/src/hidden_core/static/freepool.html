@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d"><title>HIDDEN CORE — HC-FREEPOOL</title>
+  <link rel="stylesheet" href="/assets/admin.css">
+  <style>
+    .hero{padding:26px 0 18px}.hero h1{font-size:32px;margin:8px 0}.hero p,.muted{color:#9aa9bd;line-height:1.6}
+    .toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}
+    .toolbar label{flex:1;min-width:220px}.toolbar input{width:100%}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:18px}
+    .model{background:#111c2c;border:1px solid #26364b;border-radius:12px;padding:16px;min-width:0}
+    .model h3{font-size:15px;margin:0 0 8px;overflow-wrap:anywhere}.model code{font-size:11px;color:#8fd8e9;overflow-wrap:anywhere}
+    .meta{display:flex;justify-content:space-between;gap:8px;color:#9aa9bd;font-size:12px;margin-top:14px}
+    .pill{display:inline-block;border-radius:20px;padding:4px 9px;background:#153b35;color:#9be5d8;font-size:11px}
+    .status{padding:12px 14px;border:1px solid #26364b;border-radius:9px;color:#b9c8d9;background:#111c2c}
+    .hidden{display:none!important}.login{max-width:560px;margin-top:22px}
+    .login input{width:100%;margin:8px 0 12px}
+  </style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="/">◈ <span>HIDDEN CORE</span></a>
+    <p class="side-label">CONTROL PLANE</p>
+    <a href="/" class="nav">← Dashboard</a>
+    <a href="/admin" class="nav">Administration</a>
+    <a href="/freepool" class="nav active">HC-FREEPOOL</a>
+    <div class="side-note">Catalogue public de modèles gratuits. Aucun jeton tiers n'est extrait ou affiché.</div>
+  </aside>
+  <main>
+    <header><div><small>MODEL DISCOVERY / OPENROUTER</small><h1>HC-FREEPOOL</h1><p>Découverte et suivi des modèles IA annoncés gratuits.</p></div><a class="secondary" href="/admin">Administration</a></header>
+    <section id="login" class="panel login">
+      <h2>Accès administrateur</h2>
+      <p>Le catalogue est public, mais son accès dans HIDDEN CORE et son actualisation sont protégés par le jeton administrateur.</p>
+      <label for="token">HC_ADMIN_TOKEN</label><input id="token" type="password" autocomplete="current-password" placeholder="Jeton administrateur">
+      <button id="connect">Accéder au catalogue</button><p id="login-error" class="error" role="status"></p>
+    </section>
+    <section id="catalogue" class="hidden">
+      <div class="hero"><span class="pill">ACTUALISATION AUTOMATIQUE · 30 MIN</span><h1>Catalogue des modèles gratuits</h1><p>Modèles dont OpenRouter annonce un tarif d'entrée et de sortie à zéro. La disponibilité réelle et les quotas dépendent du fournisseur.</p></div>
+      <div class="toolbar">
+        <label>Rechercher un modèle<input id="search" type="search" placeholder="Nom ou identifiant…"></label>
+        <button id="refresh" class="secondary">Actualiser maintenant</button>
+        <button id="logout" class="secondary">Déconnexion</button>
+      </div>
+      <div id="status" class="status" role="status">Chargement…</div>
+      <div id="models" class="grid"></div>
+      <p class="muted">HC-FREEPOOL ne collecte aucune clé API. Pour effectuer des appels d'inférence, configurez votre propre clé OpenRouter côté serveur dans <code>OPENROUTER_API_KEY</code>.</p>
+    </section>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let token="", models=[];
+const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,method="GET"){
+ const r=await fetch(path,{method,headers:{Authorization:"Bearer "+token}});
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.detail||("Erreur HTTP "+r.status));}
+ return r.json();
+}
+function render(){
+ const q=$("search").value.toLowerCase();
+ const found=models.filter(m=>(m.name+" "+m.id).toLowerCase().includes(q));
+ $("models").innerHTML=found.map(m=>'<article class="model"><h3>'+safe(m.name||m.id)+'</h3><code>'+safe(m.id)+'</code><div class="meta"><span class="pill">GRATUIT · TARIF 0</span><span>'+(m.context_length?Number(m.context_length).toLocaleString("fr-FR")+" tokens":"Contexte n/d")+'</span></div></article>').join("")||'<div class="status">Aucun modèle correspondant.</div>';
+}
+async function load(){
+ $("refresh").disabled=true;$("status").textContent="Récupération du catalogue OpenRouter…";
+ try{const d=await api("/v1/admin/freepool");models=d.models||[];$("status").textContent=models.length+" modèles · dernière actualisation : "+(d.last_refresh||"en attente")+(d.last_error?" · erreur : "+d.last_error:"");render();}
+ catch(e){$("status").textContent=e.message;if(e.message.includes("401")){token="";$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("login-error").textContent=e.message;}}
+ finally{$("refresh").disabled=false;}
+}
+async function connect(){token=$("token").value.trim();if(!token){$("login-error").textContent="Jeton requis.";return;}try{await api("/v1/admin/freepool");$("login").classList.add("hidden");$("catalogue").classList.remove("hidden");await load();}catch(e){$("login-error").textContent=e.message;token="";}}
+$("connect").addEventListener("click",connect);$("token").addEventListener("keydown",e=>{if(e.key==="Enter")connect();});
+$("refresh").addEventListener("click",async()=>{try{const d=await api("/v1/admin/freepool/refresh","POST");models=d.models||[];$("status").textContent=models.length+" modèles · actualisation manuelle terminée";render();}catch(e){$("status").textContent=e.message;}});
+$("search").addEventListener("input",render);
+$("logout").addEventListener("click",()=>{token="";models=[];$("catalogue").classList.add("hidden");$("login").classList.remove("hidden");$("token").value="";});
+
+</script>
+</body></html>

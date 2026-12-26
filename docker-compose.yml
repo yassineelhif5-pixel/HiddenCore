@@ -4,10 +4,32 @@ services:
       context: ./backend
     container_name: hidden-core-api
     environment:
-      APP_ENV: development
+      APP_ENV: production
       LOG_LEVEL: INFO
-    ports:
-      - "127.0.0.1:8000:8000"
+      HC_ADMIN_TOKEN: ${HC_ADMIN_TOKEN:-}
+      HC_API_TOKEN: ${HC_API_TOKEN:-}
+      HC_AGENT_TOKENS: ${HC_AGENT_TOKENS:-}
+      HC_BLOCKED_AGENT_IDS: ${HC_BLOCKED_AGENT_IDS:-}
+      HC_MEMORY_MAX_EVENTS: ${HC_MEMORY_MAX_EVENTS:-5000}
+      HC_AUDIT_MAX_EVENTS: ${HC_AUDIT_MAX_EVENTS:-10000}
+      HC_MEMORY_CACHE_MAX_ENTRIES: ${HC_MEMORY_CACHE_MAX_ENTRIES:-2000}
+      HC_BROWSER_CACHE_TTL_SECONDS: ${HC_BROWSER_CACHE_TTL_SECONDS:-300}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      HC_REDIS_URL: ${HC_REDIS_URL:-}
+      HC_ALERT_API_WEBHOOK: ${HC_ALERT_API_WEBHOOK:-}
+      HC_ALERT_SMS_WEBHOOK: ${HC_ALERT_SMS_WEBHOOK:-}
+      HC_ALERT_WEBHOOK_SECRET: ${HC_ALERT_WEBHOOK_SECRET:-}
+      HC_SMTP_HOST: ${HC_SMTP_HOST:-}
+      HC_SMTP_PORT: ${HC_SMTP_PORT:-587}
+      HC_SMTP_USER: ${HC_SMTP_USER:-}
+      HC_SMTP_PASSWORD: ${HC_SMTP_PASSWORD:-}
+      HC_SMTP_FROM: ${HC_SMTP_FROM:-}
+      HC_ALERT_EMAIL_TO: ${HC_ALERT_EMAIL_TO:-}
+      HC_SETTINGS_PATH: /var/lib/hidden-core/settings.json
+    expose:
+      - "8000"
+    volumes:
+      - hidden-core-settings:/var/lib/hidden-core
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
       interval: 20s
@@ -21,3 +43,31 @@ services:
     cap_drop:
       - ALL
     restart: unless-stopped
+
+  gateway:
+    image: caddy:2.10-alpine
+    container_name: hidden-core-https-gateway
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      HC_PUBLIC_HOST: ${HC_PUBLIC_HOST:?Set HC_PUBLIC_HOST to the DNS name in the TLS certificate}
+      HC_ACCESS_USER: ${HC_ACCESS_USER:?Set HC_ACCESS_USER}
+      HC_ACCESS_PASSWORD_HASH: ${HC_ACCESS_PASSWORD_HASH:?Set a Caddy password hash}
+    ports:
+      - "${HC_HTTPS_BIND:-127.0.0.1}:8443:8443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+
+volumes:
+  hidden-core-settings:
+  caddy-data:
+  caddy-config:
