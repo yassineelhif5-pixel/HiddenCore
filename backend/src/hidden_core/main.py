@@ -23,7 +23,6 @@ from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.pep import PolicyEnforcementPoint, sign_decision
 from hidden_core.workload_auth import workload_authenticator
-from hidden_core.shield import _agent_credentials
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
@@ -265,6 +264,9 @@ def authorize_protected_operation(
     ):
         raise HTTPException(status_code=422, detail="Risk metadata must match the authenticated operation")
 
+    signing_key = os.getenv("HC_PEP_SIGNING_KEY", "")
+    if len(signing_key.encode()) < 32:
+        raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
     payload = request.model_dump(mode="json")
     valid, reason = workload_authenticator.verify(
         agent_id=x_hc_agent_id,
@@ -285,9 +287,6 @@ def authorize_protected_operation(
         context=request.context,
         risk=request.risk,
     )
-    signing_key = os.getenv("HC_PEP_SIGNING_KEY", "")
-    if len(signing_key.encode()) < 32:
-        raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
     permit = sign_decision(
         secret=signing_key,
         subject=request.subject,
