@@ -10,6 +10,7 @@ import os
 import tempfile
 import threading
 from collections import deque
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -320,9 +321,11 @@ class RouteEventStore:
         self._lock = Lock()
 
     def add(self, event: dict[str, object]) -> dict[str, object]:
+        item = dict(event)
+        item.setdefault("observed_at", datetime.now(UTC).isoformat())
         with self._lock:
-            self._items.append(dict(event))
-        return dict(event)
+            self._items.append(item)
+        return dict(item)
 
     def list(self, limit: int = 100) -> list[dict[str, object]]:
         with self._lock:
