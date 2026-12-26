@@ -129,7 +129,8 @@ class ShieldMiddleware(BaseHTTPMiddleware):
 
         # Do not key buckets by arbitrary bearer values: attackers could force unbounded state.
         # Approved agents get individual buckets; other traffic shares the gateway peer bucket.
-        rate_identity = "agent:" + agent_id if agent_id else (request.client.host if request.client else "unknown")
+        rate_peer = request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
+        rate_identity = "agent:" + agent_id if agent_id else "peer:" + rate_peer
         if not self.shield.allow_rate(rate_identity):
             return JSONResponse(
                 status_code=429,
