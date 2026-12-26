@@ -2,10 +2,12 @@ import base64
 import json
 import time
 
+from fastapi.testclient import TestClient
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hidden_core.replay_store import MemoryReplayStore, ReplayStoreUnavailable
+from hidden_core.main import PEPAuthorizationRequest, app
 from hidden_core.workload_ed25519 import (
     Ed25519WorkloadAuthenticator,
     canonical_ed25519_message,
@@ -138,3 +140,43 @@ def test_ed25519_workload_signature_fails_closed_when_replay_store_is_unavailabl
         signature=signature, payload=payload,
     )
     assert result == (False, "replay_store_unavailable")
+
+
+
+def test_pep_authorization_endpoint_accepts_ed25519_workload_signature(monkeypatch):
+    private_key, public_b64 = _key_pair()
+    agent_id = "agent:ed25519-api"
+    key_id = "key-2026-01"
+    bearer = "agent-api-token-with-at-least-32-bytes"
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({agent_id: bearer}))
+    monkeypatch.setenv(
+        "HC_AGENT_PUBLIC_KEYS",
+        json.dumps({agent_id: {key_id: public_b64}}),
+    )
+    monkeypatch.setenv("HC_PEP_SIGNING_KEY", "server-pep-signing-secret-with-entropy-123")
+    request = PEPAuthorizationRequest(
+        subject=agent_id,
+        action="document.read",
+        resource="document:ed25519-test",
+        context={"environment": "test"},
+    )
+    payload = request.model_dump(mode="json")
+    timestamp, nonce, signature = _signed(
+        private_key, agent_id, key_id, payload, nonce="nonce-ed25519-api-0001"
+    )
+    headers = {
+        "Authorization": f"Bearer {bearer}",
+        "X-HC-Agent-ID": agent_id,
+        "X-HC-Timestamp": timestamp,
+        "X-HC-Nonce": nonce,
+        "X-HC-Signature": signature,
+        "X-HC-Signature-Algorithm": "ed25519",
+        "X-HC-Key-ID": key_id,
+    }
+    response = TestClient(app).post(
+        "/v1/pep/authorize",
+        json=payload,
+        headers=headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["decision"] == "deny"
