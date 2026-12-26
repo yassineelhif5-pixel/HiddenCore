@@ -191,7 +191,7 @@ For production, prefer an enterprise identity-aware access gateway or OIDC/MFA i
 
 ## P0 workload identity and Policy Enforcement Point
 
-The `POST /v1/pep/authorize` endpoint accepts only provisioned agent requests carrying an individual bearer credential and an HMAC-SHA256 signature over the canonical operation metadata, HTTP method/path, timestamp and nonce. It rejects stale signatures, tampered payloads and replayed nonces. It returns a short-lived signed decision bound to the exact subject, action and resource.
+The `POST /v1/pep/authorize` endpoint accepts only provisioned agent requests carrying an individual bearer credential and an HMAC-SHA256 signature over the canonical operation metadata, HTTP method/path, timestamp and nonce. It rejects stale signatures, tampered payloads and replayed nonces. It returns a short-lived signed decision bound to the exact subject, action and resource, signed with the separate server-only `HC_PEP_SIGNING_KEY` (minimum 32 bytes). The workload request secret cannot forge an ALLOW permit.
 
 For local integrations, use `PolicyEnforcementPoint.execute()` to ensure the protected callback is never invoked for DENY or HOLD. For remote integrations, validate the signed response with `PermitVerifier.execute()` immediately before the protected side effect. Do not treat the authorization endpoint alone as enforcement: every protected operation must pass through a PEP at its execution boundary.
 
