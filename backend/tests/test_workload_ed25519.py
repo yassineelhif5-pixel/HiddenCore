@@ -186,7 +186,7 @@ def test_pep_authorization_endpoint_accepts_ed25519_workload_signature(monkeypat
 def test_ed25519_registered_agent_cannot_downgrade_to_hmac(monkeypatch):
     from hidden_core.workload_auth import WorkloadAuthenticator
 
-    private_key, public_b64 = _key_pair()
+    _, public_b64 = _key_pair()
     agent_id = "agent:ed25519-required"
     key_id = "key-2026-01"
     bearer = "agent-api-token-with-at-least-32-bytes"
