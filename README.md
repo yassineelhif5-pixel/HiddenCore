@@ -137,7 +137,7 @@ This branch adds HC-SHARED-CACHE (TTL memory/optional Redis), HC-ALERT (HTTPS we
 
 Install optional integrations from backend with pip install -e '.[dev,redis,mcp]'. Run MCP using hidden-core-mcp. Configure notification providers using the HC_ALERT_* and HC_SMTP_* environment variables. See docs/HC_MODULES_AND_INTEGRATIONS.md.
 
-**Security status:** all `/v1/*` API routes except `/v1/admin/*` require `HC_API_TOKEN`; administration routes require the separate `HC_ADMIN_TOKEN`. Both are shared bearer tokens for this prototype, not OIDC/MFA, tenant isolation or mTLS. Missing tokens fail closed. Several journals remain process-local. Do not expose it to untrusted networks.
+**Security status:** all `/v1/*` API routes except `/v1/admin/*` require `HC_API_TOKEN`; administration routes require the separate `HC_ADMIN_TOKEN`. Both are shared bearer tokens for this prototype; provisioned agents use individual tokens. These controls are not OIDC/MFA, tenant isolation or mTLS. Missing tokens fail closed. Several journals remain process-local. Do not expose it to untrusted networks.
 
 
 ## OpenRouter free inference
