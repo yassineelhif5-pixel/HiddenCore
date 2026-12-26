@@ -147,9 +147,8 @@ class RouteRuleStore:
 class HiddenRouteEngine:
     """Select an explainable route plan while preserving PEP decisions as hard limits."""
 
-    def __init__(self, store: RouteRuleStore | None = None, translation_adapter_available: bool = False):
+    def __init__(self, store: RouteRuleStore | None = None):
         self.store = store or RouteRuleStore()
-        self.translation_adapter_available = translation_adapter_available
 
     @staticmethod
     def _matches(rule: RouteRule, signal: RouteSignal) -> bool:
@@ -216,6 +215,12 @@ class HiddenRouteEngine:
         elif enforcement.decision == "hold":
             selected_action = "hold_for_review"
             reason = "PEP HOLD overrides the user routing rule"
+        elif matched and matched.route_action == "block":
+            enforcement = EnforcementResult("deny", "Blocked by user-defined route rule", matched.rule_id, False)
+            selected_action = "block"
+        elif matched and matched.route_action == "hold_for_review":
+            enforcement = EnforcementResult("hold", "Held by user-defined route rule", matched.rule_id, False)
+            selected_action = "hold_for_review"
         elif signal.event_type == "content_verification" and signal.content_verification != "passed":
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Content verification failed; manual or trusted revalidation is required", matched.rule_id if matched else None, False)
@@ -228,12 +233,6 @@ class HiddenRouteEngine:
         elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= getattr(pep.risk_engine, "high_threshold", 50):
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Trusted risk score requires an approval assessment", matched.rule_id if matched else None, False)
-        elif matched and matched.route_action == "block":
-            enforcement = EnforcementResult("deny", "Blocked by user-defined route rule", matched.rule_id, False)
-            selected_action = "block"
-        elif matched and matched.route_action == "hold_for_review":
-            enforcement = EnforcementResult("hold", "Held by user-defined route rule", matched.rule_id, False)
-            selected_action = "hold_for_review"
         elif matched and matched.route_action == "retry_safe":
             if not signal.idempotent or signal.failure_count >= matched.max_failure_count:
                 selected_action = "hold_for_review"
@@ -258,15 +257,13 @@ class HiddenRouteEngine:
             if not target:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult("hold", "Translation target language is missing", matched.rule_id, False)
-            elif not self.translation_adapter_available:
+            else:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult(
                     "hold", "Translation adapter is not configured; no message was translated",
                     matched.rule_id, False,
                 )
                 execution_blockers.append("translation_adapter_not_configured")
-            else:
-                execution_blockers.append("translation_execution_requires_explicit_adapter")
             adjustments.append(
                 f"Language adaptation requested: {signal.source_language or 'unknown'} -> {target or 'unspecified'}."
             )
@@ -300,7 +297,7 @@ class HiddenRouteEngine:
                     else signal.target_language
                 ),
                 "translated": False,
-                "adapter_available": self.translation_adapter_available,
+                "adapter_available": False,
             },
             "adjustments": adjustments,
             "execution_blockers": execution_blockers,
