@@ -180,3 +180,44 @@ def test_pep_authorization_endpoint_accepts_ed25519_workload_signature(monkeypat
     )
     assert response.status_code == 200
     assert response.json()["decision"] == "deny"
+
+
+
+def test_ed25519_registered_agent_cannot_downgrade_to_hmac(monkeypatch):
+    from hidden_core.workload_auth import WorkloadAuthenticator
+
+    private_key, public_b64 = _key_pair()
+    agent_id = "agent:ed25519-required"
+    key_id = "key-2026-01"
+    bearer = "agent-api-token-with-at-least-32-bytes"
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({agent_id: bearer}))
+    monkeypatch.setenv(
+        "HC_AGENT_PUBLIC_KEYS",
+        json.dumps({agent_id: {key_id: public_b64}}),
+    )
+    monkeypatch.setenv("HC_PEP_SIGNING_KEY", "server-pep-signing-secret-with-entropy-123")
+    request = PEPAuthorizationRequest(
+        subject=agent_id,
+        action="document.read",
+        resource="document:ed25519-test",
+        context={"environment": "test"},
+    )
+    payload = request.model_dump(mode="json")
+    timestamp = str(int(time.time()))
+    nonce = "nonce-ed25519-downgrade-01"
+    signature = WorkloadAuthenticator.sign(
+        bearer, agent_id, "POST", "/v1/pep/authorize", timestamp, nonce, payload
+    )
+    response = TestClient(app).post(
+        "/v1/pep/authorize",
+        json=payload,
+        headers={
+            "Authorization": f"Bearer {bearer}",
+            "X-HC-Agent-ID": agent_id,
+            "X-HC-Timestamp": timestamp,
+            "X-HC-Nonce": nonce,
+            "X-HC-Signature": signature,
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "ed25519_signature_required"
