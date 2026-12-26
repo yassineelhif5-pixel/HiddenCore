@@ -48,3 +48,21 @@ def test_audit_chain_is_thread_safe_under_concurrent_appends():
     assert len(events) == 200
     assert [event["sequence"] for event in events] == list(range(1, 201))
     assert chain.verify()
+
+
+def test_audit_chain_bounds_retention_and_verifies_anchor():
+    from hidden_core.audit import AuditChain
+
+    chain = AuditChain(max_events=100)
+    for index in range(150):
+        chain.append(
+            subject=f"agent-{index}",
+            action="observe",
+            resource="runtime",
+            decision="allow",
+        )
+    events = chain.list_events()
+    assert len(events) == 100
+    assert events[0]["sequence"] == 51
+    assert events[-1]["sequence"] == 150
+    assert chain.verify()
