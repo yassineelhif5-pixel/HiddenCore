@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from statistics import median
 from threading import RLock
-from typing import Callable, Literal
+from collections.abc import Callable
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
