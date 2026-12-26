@@ -54,7 +54,7 @@ def test_ed25519_permit_executes_once_with_independent_public_key():
         "action": "document.read",
         "resource": "document:123",
         "operation": lambda: calls.append("executed"),
-        "ed25519_public_key": public_key,
+        "ed25519_public_keys": {"pep-2026-01": public_key},
     }
     assert verifier.execute(**args).executed
     replay = verifier.execute(**args)
@@ -91,7 +91,7 @@ def test_ed25519_permit_rejects_tampering_and_wrong_key():
     }
     assert verifier.execute(permit, **common, ed25519_public_keys={"pep-2026-01": other_public_key}).reason == "permit_signature_invalid"
     tampered = SignedDecision(**{**permit.__dict__, "reason": "forged reason"})
-    assert verifier.execute(tampered, **common, ed25519_public_key=public_key).reason == "permit_signature_invalid"
+    assert verifier.execute(tampered, **common, ed25519_public_keys={"pep-2026-01": public_key}).reason == "permit_signature_invalid"
     assert called == []
 
 
