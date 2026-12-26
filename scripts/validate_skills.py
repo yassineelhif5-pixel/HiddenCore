@@ -20,8 +20,8 @@ for name, (endpoint, tool) in SKILLS.items():
     if closing < 0:
         raise SystemExit(f"{manifest} has no closing front-matter delimiter")
     frontmatter = text[4:closing]
-    parsed_name = re.search(r"^name:\\s*(.+)$", frontmatter, re.MULTILINE)
-    parsed_description = re.search(r"^description:\\s*(.+)$", frontmatter, re.MULTILINE)
+    parsed_name = re.search(r"^name:\s*(.+)$", frontmatter, re.MULTILINE)
+    parsed_description = re.search(r"^description:\s*(.+)$", frontmatter, re.MULTILINE)
     if not parsed_name or parsed_name.group(1).strip() != name:
         raise SystemExit(f"{manifest} name must be {name}")
     if not parsed_description or not parsed_description.group(1).strip():
