@@ -11,7 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from hidden_core.policy import PolicyEngine
-from hidden_core.replay_store import ReplayStore, build_replay_store
+from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
 
 
@@ -149,7 +149,7 @@ class PermitVerifier:
             accepted = self.replay_store.consume_once(
                 f"permit:{decision.decision_id}", max(1, decision.expires_at - now)
             )
-        except Exception:
+        except ReplayStoreUnavailable:
             return EnforcementResult("deny", "replay_store_unavailable", decision.policy_id, False)
         if not accepted:
             return EnforcementResult("deny", "permit_replay_detected", decision.policy_id, False)
