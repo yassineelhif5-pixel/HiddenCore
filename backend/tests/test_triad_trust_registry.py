@@ -238,3 +238,24 @@ def test_registry_can_be_loaded_from_environment(monkeypatch):
     assert registry.resolve(
         "workload", "agent:finance", "workload-01", now=150
     ) == public_key
+
+
+def test_verifier_private_key_must_match_registered_public_key():
+    _, registered_public = _key_pair()
+    wrong_private, _ = _key_pair()
+    registry = TriadKeyRegistry.from_json(json.dumps({
+        "version": 1,
+        "keys": {
+            "verifier": {
+                "hc-triad-verifier": {
+                    "verifier-01": {"public_key": registered_public}
+                }
+            }
+        },
+    }))
+    with pytest.raises(ValueError, match="does not match"):
+        HCTriadVerifier(
+            trust_registry=registry,
+            verifier_key_id="verifier-01",
+            verifier_private_seed=wrong_private,
+        )
