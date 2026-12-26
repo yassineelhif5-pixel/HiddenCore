@@ -255,11 +255,11 @@ def test_admin_route_rules_api_and_authenticated_evaluation(monkeypatch, tmp_pat
     result = client.post(
         "/v1/route/evaluate",
         headers={
-            "X-HC-Agent-ID": "agent:reader",
+            "X-HC-Agent-ID": "agent:invoice-reader",
             "Authorization": "Bearer agent-test-token-long-enough",
         },
         json={
-            "subject": "agent:reader",
+            "subject": "agent:invoice-reader",
             "action": "document.read",
             "resource": "document:invoice-123",
             "event_type": "content_verification",
