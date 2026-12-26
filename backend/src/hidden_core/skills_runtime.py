@@ -180,7 +180,7 @@ def preflight_switch(
         "subject": request.subject,
         "source_model_id": request.optimization.current_model_id,
         "target_model_id": request.target_model_id,
-        "policy_id": policy_id,
+        "policy_id": enforcement.policy_id,
         "risk_assessment": risk_result.model_dump(mode="json"),
         "optimization": optimization.model_dump(mode="json"),
         "target_candidate": target.model_dump(mode="json"),
