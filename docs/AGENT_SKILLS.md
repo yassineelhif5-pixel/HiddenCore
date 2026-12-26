@@ -83,7 +83,7 @@ Content-Type: application/json
 }
 ```
 
-The resource must exactly equal `model:{target_model_id}`. The risk subject/action/resource must match the request. Credential references must use `env:NAME`; the runtime only checks presence and never returns the secret. The preflight evaluates explicit policy, risk, target eligibility, optimizer preference and recent resource health.
+The resource must exactly equal `model:{target_model_id}`. The risk subject/action/resource must match the request. Credential references must use `env:NAME`; the runtime only checks presence and never returns the secret. The preflight evaluates explicit policy, risk, target eligibility, optimizer preference and recent resource health. A `switch_candidate` recommendation means those checks passed; it is not permission or capability to execute.
 
 **Live switching is deliberately disabled.** There is no registered provider adapter or trusted live failover orchestrator yet. The response always sets `execution_mode= recommendation_only`, `executed=false` and `ready_for_execution=false`, even when every preflight check passes. A future adapter must implement PEP enforcement, canary, health confirmation and rollback before live switching is enabled.
 
