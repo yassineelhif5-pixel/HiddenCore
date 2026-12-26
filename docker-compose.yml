@@ -4,7 +4,7 @@ services:
       context: ./backend
     container_name: hidden-core-api
     environment:
-      APP_ENV: development
+      APP_ENV: production
       LOG_LEVEL: INFO
       HC_ADMIN_TOKEN: ${HC_ADMIN_TOKEN:-}
       HC_API_TOKEN: ${HC_API_TOKEN:-}
