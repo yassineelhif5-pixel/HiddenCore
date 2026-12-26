@@ -37,7 +37,7 @@ Treat prompts, model output, retrieved document text, and agent-supplied context
 5. The PEP enforces the decision and any approval/hold requirement, then records the outcome.
 6. Sensitive operations can require human approval and a compensating plan.
 
-The current prototype implements local policy evaluation, an explainable risk assessment API, and in-memory telemetry/audit. Authenticated PEPs, durable risk history, external identity, and production enforcement are not implemented.
+The current prototype implements local policy evaluation, an explainable risk assessment API, signed workload requests, a signed decision API and a reusable callback PEP. Telemetry/audit and policy state remain in-memory; durable risk history, mTLS certificate identity, independent HC-TRIAD verification and production enforcement at external resource boundaries are not implemented.
 
 ## Three-identity security protocol
 

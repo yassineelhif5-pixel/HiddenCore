@@ -1,0 +1,40 @@
+{
+  auto_https off
+  admin off
+}
+
+{$HC_PUBLIC_HOST}:8443 {
+  tls /certs/fullchain.pem /certs/privkey.pem {
+    client_auth {
+      # Request and validate workload certificates when presented.
+      # FastAPI requires a registered certificate for agent identities when HC_MTLS_REQUIRED=true.
+      mode verify_if_given
+      trust_pool file /certs/client-ca.pem
+    }
+  }
+
+  encode zstd gzip
+
+  request_body {
+    max_size 10MB
+  }
+
+  basic_auth {
+    {$HC_ACCESS_USER} {$HC_ACCESS_PASSWORD_HASH}
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
+    -Server
+  }
+
+  reverse_proxy api:8000 {
+    # Remove any client-supplied identity assertion before setting the gateway-verified value.
+    header_up -X-HC-Client-Cert-Fingerprint
+    header_up X-HC-Client-Cert-Fingerprint {tls_client_fingerprint}
+    header_up X-Real-IP {remote_host}
+  }
+}

@@ -14,4 +14,4 @@ Deterministic authorization external to the LLM; default deny and least privileg
 
 ## Limitations
 
-The sample API is unauthenticated and uses in-memory policies/audit. Do not expose it to untrusted networks or connect production documents. A hash chain detects some tampering but cannot prevent an actor with full storage control rewriting the whole chain. Reverse-engineering resistance is defense-in-depth, not guaranteed code secrecy on an adversary-controlled host.
+The API uses gateway authentication, application/admin bearer tokens and per-agent credentials; it supports HMAC/Ed25519 workload request signatures and optional Redis-backed replay protection. Policies, telemetry and audit remain prototype/in-memory. Do not expose it directly to untrusted networks or connect production documents. A hash chain detects some tampering but cannot prevent an actor with full storage control rewriting the whole chain. Reverse-engineering resistance is defense-in-depth, not guaranteed code secrecy on an adversary-controlled host.

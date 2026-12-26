@@ -1,5 +1,7 @@
 from pathlib import Path
 from contextlib import asynccontextmanager
+import hashlib
+import json
 import os
 import secrets
 import httpx
@@ -9,6 +11,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from dataclasses import asdict
 
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
@@ -19,6 +22,9 @@ from hidden_core.optimizer import OptimizationRequest, recommend
 from hidden_core.models import EvaluationRequest, EvaluationResult
 from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
+from hidden_core.pep import PolicyEnforcementPoint, sign_decision
+from hidden_core.workload_auth import workload_authenticator
+from hidden_core.workload_ed25519 import Ed25519WorkloadAuthenticator, ed25519_is_required
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
@@ -49,6 +55,15 @@ policy_engine = PolicyEngine()
 audit_chain = AuditChain()
 shared_cache = build_cache()
 shield_core = ShieldHiddenCore()
+pep_engine = PolicyEnforcementPoint(policy_engine, risk_engine)
+ed25519_workload_authenticator = Ed25519WorkloadAuthenticator(
+    replay_store=workload_authenticator.replay_store
+)
+
+
+class PEPAuthorizationRequest(EvaluationRequest):
+    risk: RiskAssessmentRequest | None = None
+
 
 
 def _resolve_env_secret(reference: str | None) -> str | None:
@@ -234,6 +249,114 @@ def put_admin_settings(
         return admin_settings_store.update(settings).model_dump(mode="json")
     except (OSError, RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=f"Runtime configuration could not be applied: {exc}") from exc
+
+
+@app.post("/v1/pep/authorize")
+def authorize_protected_operation(
+    request: PEPAuthorizationRequest,
+    x_hc_agent_id: str = Header(),
+    x_hc_timestamp: str = Header(),
+    x_hc_nonce: str = Header(),
+    x_hc_signature: str = Header(),
+    x_hc_signature_algorithm: str = Header(default="hmac-sha256"),
+    x_hc_key_id: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Return a short-lived signed policy decision for a downstream PEP."""
+    if request.subject != x_hc_agent_id:
+        raise HTTPException(status_code=403, detail="Workload subject does not match authenticated agent")
+    if request.risk is not None and (
+        request.risk.agent_id != x_hc_agent_id
+        or request.risk.action != request.action
+        or request.risk.resource != request.resource
+    ):
+        raise HTTPException(status_code=422, detail="Risk metadata must match the authenticated operation")
+
+    signing_key = os.getenv("HC_PEP_SIGNING_KEY", "")
+    decision_algorithm = os.getenv("HC_PEP_DECISION_ALGORITHM", "hmac-sha256").strip().lower()
+    decision_private_key = os.getenv("HC_PEP_ED25519_PRIVATE_KEY", "").strip()
+    decision_key_id = os.getenv("HC_PEP_ED25519_KEY_ID", "").strip()
+    if decision_algorithm == "hmac-sha256" and len(signing_key.encode()) < 32:
+        raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
+    if decision_algorithm == "ed25519" and (not decision_private_key or not decision_key_id):
+        raise HTTPException(status_code=503, detail="Ed25519 decision private key and key ID must be configured")
+    if decision_algorithm not in {"hmac-sha256", "ed25519"}:
+        raise HTTPException(status_code=503, detail="Unsupported PEP decision signature algorithm")
+    payload = request.model_dump(mode="json")
+    request_id = x_hc_nonce
+    request_digest = hashlib.sha256(
+        json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    ).hexdigest()
+    policy_version = os.getenv("HC_POLICY_VERSION", "policy-v1").strip() or "policy-v1"
+    try:
+        if x_hc_signature_algorithm == "hmac-sha256":
+            if ed25519_is_required(x_hc_agent_id):
+                raise HTTPException(status_code=401, detail="ed25519_signature_required")
+            valid, reason = workload_authenticator.verify(
+                agent_id=x_hc_agent_id,
+                method="POST",
+                path="/v1/pep/authorize",
+                timestamp=x_hc_timestamp,
+                nonce=x_hc_nonce,
+                signature=x_hc_signature,
+                payload=payload,
+            )
+        elif x_hc_signature_algorithm == "ed25519":
+            if not x_hc_key_id:
+                raise HTTPException(status_code=401, detail="missing_workload_key_id")
+            valid, reason = ed25519_workload_authenticator.verify(
+                agent_id=x_hc_agent_id,
+                key_id=x_hc_key_id,
+                method="POST",
+                path="/v1/pep/authorize",
+                timestamp=x_hc_timestamp,
+                nonce=x_hc_nonce,
+                signature=x_hc_signature,
+                payload=payload,
+            )
+        else:
+            raise HTTPException(status_code=400, detail="unsupported_workload_signature_algorithm")
+    except (RuntimeError, TypeError) as exc:
+        raise HTTPException(
+            status_code=503, detail="Workload identity registry is misconfigured"
+        ) from exc
+    if not valid:
+        raise HTTPException(status_code=401, detail=reason)
+
+    result = pep_engine.evaluate(
+        subject=request.subject,
+        action=request.action,
+        resource=request.resource,
+        context=request.context,
+        risk=request.risk,
+    )
+    try:
+        permit = sign_decision(
+            secret=signing_key if decision_algorithm == "hmac-sha256" else None,
+            subject=request.subject,
+            action=request.action,
+            resource=request.resource,
+            decision=result.decision,
+            reason=result.reason,
+            policy_id=result.policy_id,
+            ttl_seconds=15,
+            algorithm=decision_algorithm,
+            ed25519_private_key=decision_private_key or None,
+            key_id=decision_key_id or None,
+            request_id=request_id,
+            request_digest=request_digest,
+            policy_version=policy_version,
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="PEP decision signing configuration is invalid") from exc
+    audit_chain.append(
+        subject=request.subject,
+        action=request.action,
+        resource=request.resource,
+        decision=result.decision,
+    )
+    return asdict(permit)
 
 
 @app.post("/v1/policies/evaluate", response_model=EvaluationResult)
