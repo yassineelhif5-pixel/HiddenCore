@@ -236,6 +236,10 @@ class HCTriadVerifier:
             or not _HEX_256.fullmatch(proof.request_digest)
             or not _ID.fullmatch(proof.policy_version)
             or not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", proof.nonce)
+            or (
+                proof.previous_chain_hash is not None
+                and not _HEX_256.fullmatch(proof.previous_chain_hash)
+            )
         ):
             raise TriadVerificationError("workload_proof_malformed")
         if proof.policy_version != expected_policy_version:
