@@ -89,6 +89,8 @@ def sign_decision(
 class PolicyEnforcementPoint:
     """Reusable PEP: the protected operation callback is never called on deny/hold."""
 
+    RISK_REQUIRED_ACTIONS = ("delete", "purge", "export", "permission", "credential", "secret", "publish", "share")
+
     def __init__(self, policy_engine: PolicyEngine, risk_engine: RiskEngine | None = None) -> None:
         self.policy_engine = policy_engine
         self.risk_engine = risk_engine
@@ -107,6 +109,11 @@ class PolicyEnforcementPoint:
         )
         if decision != "allow":
             return EnforcementResult(decision, reason, policy_id, False)
+        if risk is None and any(term in action.lower() for term in self.RISK_REQUIRED_ACTIONS):
+            return EnforcementResult(
+                "hold", "HC-RISK metadata is required for this high-impact action",
+                policy_id, False,
+            )
         if risk is not None and self.risk_engine is not None:
             assessment = self.risk_engine.assess(risk)
             if assessment.recommended_action == "block":
