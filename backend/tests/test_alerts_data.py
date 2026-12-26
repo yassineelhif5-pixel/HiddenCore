@@ -53,3 +53,27 @@ def test_data_source_registry_bounds_source_cardinality():
             display_name="Overflow",
             credential_reference="secret://test/source",
         ))
+
+
+def test_technical_event_rejects_unbounded_or_unsafe_attributes():
+    with pytest.raises(ValueError):
+        TechnicalEventIn(
+            source_id="mon",
+            event_type="usage",
+            attributes={"x" * 64: "value"},
+        )
+    with pytest.raises(ValueError):
+        TechnicalEventIn(
+            source_id="mon",
+            event_type="usage",
+            attributes={"region": "x" * 257},
+        )
+
+
+def test_technical_event_limits_attribute_count():
+    with pytest.raises(ValueError):
+        TechnicalEventIn(
+            source_id="mon",
+            event_type="usage",
+            attributes={f"field_{index}": index for index in range(101)},
+        )
