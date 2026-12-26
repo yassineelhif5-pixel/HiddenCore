@@ -55,7 +55,7 @@ services:
       HC_ACCESS_USER: ${HC_ACCESS_USER:?Set HC_ACCESS_USER}
       HC_ACCESS_PASSWORD_HASH: ${HC_ACCESS_PASSWORD_HASH:?Set a Caddy password hash}
     ports:
-      - "${HC_HTTPS_BIND:-0.0.0.0}:8443:8443"
+      - "${HC_HTTPS_BIND:-127.0.0.1}:8443:8443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
