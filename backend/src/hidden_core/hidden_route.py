@@ -9,7 +9,10 @@ from __future__ import annotations
 import os
 import tempfile
 import threading
+from collections import deque
+from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 from uuid import uuid4
 
@@ -308,5 +311,31 @@ class HiddenRouteEngine:
         }
 
 
+
+
+class RouteEventStore:
+    """Bounded process-local journal of automatic and explicit route evaluations."""
+
+    def __init__(self, max_items: int = 1000) -> None:
+        self._items: deque[dict[str, object]] = deque(maxlen=max(100, max_items))
+        self._lock = Lock()
+
+    def add(self, event: dict[str, object]) -> dict[str, object]:
+        item = dict(event)
+        item.setdefault("observed_at", datetime.now(UTC).isoformat())
+        with self._lock:
+            self._items.append(item)
+        return dict(item)
+
+    def list(self, limit: int = 100) -> list[dict[str, object]]:
+        with self._lock:
+            return [dict(item) for item in reversed(list(self._items)[-limit:])]
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+
+
 route_rule_store = RouteRuleStore()
 hidden_route_engine = HiddenRouteEngine(route_rule_store)
+route_event_store = RouteEventStore(max_items=int(os.getenv("HC_ROUTE_MAX_EVENTS", "1000")))

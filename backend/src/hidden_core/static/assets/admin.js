@@ -62,6 +62,10 @@ function renderRouteRules(){
 async function loadRouteRules(){
  const data=await api("/v1/admin/route-rules");routeRules=data.rules||[];renderRouteRules();
 }
+$("route-trigger").addEventListener("change",()=>{
+ const defaults={api_error:400,latency:1500,risk:50,content_verification:1,agent_health:1,language_mismatch:1,manual:1,any:1};
+ $("route-threshold").value=defaults[$("route-trigger").value]||1;
+});
 $("route-add").addEventListener("click",()=>{
  const trigger=$("route-trigger").value,action=$("route-action").value;
  const targetModel=$("route-model").value.trim(),targetLanguage=$("route-language").value.trim();
@@ -93,4 +97,18 @@ $("route-save").addEventListener("click",async()=>{
  }catch(e){$("route-save-status").textContent=e.message;message(e.message,true);}
  finally{$("route-save").disabled=false;}
 });
-$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadRouteRules().catch(e=>{$("route-status").textContent=e.message;});},0);});
+$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden){loadRouteRules().catch(e=>{$("route-status").textContent=e.message;});loadRouteEvents().catch(e=>{$("route-events-list").textContent=e.message;});}},0);});
+
+async function loadRouteEvents(){
+ const events=await api("/v1/admin/route-events?limit=50");
+ const root=$("route-events-list");root.replaceChildren();
+ if(!events.length){const empty=document.createElement("p");empty.textContent="Aucun événement de routage observé.";root.append(empty);return;}
+ for(const event of events){
+  const card=document.createElement("article");card.className="route-rule";
+  const title=document.createElement("b");title.textContent=(event.event_type||"event")+" · "+(event.observation_source||"API workload");
+  const detail=document.createElement("p");detail.textContent=(event.subject||"agent inconnu")+" · "+(event.action||"action inconnue")+" · "+(event.resource||"ressource inconnue")+" · HTTP "+(event.http_status_code??"—")+" · "+(event.observed_latency_ms??"—")+" ms · PEP "+(event.pep_decision||"—")+" · "+(event.selected_action||"—");
+  const time=document.createElement("span");time.className="route-state";time.textContent=event.observed_at||event.route_id||"";
+  card.append(title,time,detail);root.append(card);
+ }
+}
+$("route-events-refresh").addEventListener("click",()=>loadRouteEvents().catch(e=>message(e.message,true)));

@@ -212,6 +212,8 @@ HIDDEN ROUTE is the rule-driven routing layer for API calls, agents and AI-to-AI
 
 - `GET /v1/admin/route-rules` and `PUT /v1/admin/route-rules` — administrator-only rule management.
 - `POST /v1/route/evaluate` — authenticated workload route evaluation. The subject must match `X-HC-Agent-ID`.
+- `GET /v1/admin/route-events` — recent route event journal for administrators.
+- Automatic observer detects authenticated API `5xx` / `429` responses and configured latency breaches inside the HIDDEN CORE API, then sends technical metadata through the route engine.
 - Rules can request HIDDEN CORE verification, hold for human review, block, propose a safe idempotent retry, recommend a fallback model, propose agent quarantine, normalize an API contract or request language adaptation.
 - PEP DENY/HOLD always takes precedence. A user rule cannot grant access or bypass a signed downstream permit.
 - Rules are persisted atomically in `HC_ROUTE_RULES_PATH`; Docker Compose mounts this under the persistent settings volume.

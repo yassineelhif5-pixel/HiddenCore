@@ -35,7 +35,13 @@ from hidden_core.skills_runtime import (
     preflight_switch,
     simulate_ghost,
 )
-from hidden_core.hidden_route import RouteRuleSet, RouteSignal, hidden_route_engine, route_rule_store
+from hidden_core.hidden_route import (
+    RouteRuleSet,
+    RouteSignal,
+    hidden_route_engine,
+    route_rule_store,
+    route_event_store,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -104,6 +110,74 @@ def apply_runtime_settings(settings: AdminSettings) -> None:
     )
 
 
+class RouteObservationMiddleware(BaseHTTPMiddleware):
+    """Automatically observe API 5xx/429 responses and configured latency breaches.
+
+    This is post-response detection, not a transparent proxy or a substitute for
+    pre-execution PEP enforcement at the protected service boundary.
+    """
+
+    async def dispatch(self, request, call_next):
+        started = asyncio.get_running_loop().time()
+        response = await call_next(request)
+        elapsed_ms = round((asyncio.get_running_loop().time() - started) * 1000)
+        path = request.url.path
+        if (
+            not path.startswith("/v1/")
+            or path.startswith("/v1/admin/")
+            or path == "/v1/route/evaluate"
+        ):
+            return response
+
+        agent_id = request.headers.get("x-hc-agent-id")
+        status = response.status_code
+        event_type = "api_error" if status >= 500 or status == 429 else None
+        action = request.headers.get("x-hc-action", f"http.{request.method.lower()}")
+        resource = request.headers.get("x-hc-resource", path)
+
+        if event_type is None and agent_id:
+            latency_signal = RouteSignal(
+                subject=agent_id,
+                action=action,
+                resource=resource,
+                event_type="latency",
+                latency_ms=elapsed_ms,
+            )
+            if any(
+                rule.trigger == "latency"
+                and hidden_route_engine._matches(rule, latency_signal)
+                for rule in route_rule_store.get().rules
+            ):
+                event_type = "latency"
+
+        if agent_id and event_type:
+            try:
+                signal = RouteSignal(
+                    subject=agent_id,
+                    action=action,
+                    resource=resource,
+                    event_type=event_type,
+                    api_status_code=status if event_type == "api_error" else None,
+                    latency_ms=elapsed_ms,
+                    error_code=f"HTTP_{status}" if event_type == "api_error" else None,
+                )
+                result = hidden_route_engine.evaluate(signal, pep=pep_engine)
+                result["observation_source"] = "automatic_api_response"
+                result["http_status_code"] = status
+                result["observed_latency_ms"] = elapsed_ms
+                route_event_store.add(result)
+                audit_chain.append(
+                    subject=agent_id,
+                    action=f"route:{action}",
+                    resource=resource,
+                    decision=str(result["pep_decision"]),
+                )
+            except (TypeError, ValueError, RuntimeError):
+                # Observation must never replace or alter the original API response.
+                pass
+        return response
+
+
 class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path
@@ -123,6 +197,7 @@ class ApiAuthenticationMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(ApiAuthenticationMiddleware)
 app.add_middleware(ShieldMiddleware, shield=shield_core)
+app.add_middleware(RouteObservationMiddleware)
 apply_runtime_settings(admin_settings_store.get())
 
 
@@ -210,6 +285,15 @@ def admin_overview(authorization: str | None = Header(default=None)) -> dict[str
             "database_adapter": "not_implemented",
         },
     }
+
+
+@app.get("/v1/admin/route-events")
+def get_route_events(
+    limit: int = Query(default=100, ge=1, le=1000),
+    authorization: str | None = Header(default=None),
+) -> list[dict[str, object]]:
+    require_admin(authorization)
+    return route_event_store.list(limit)
 
 
 @app.get("/v1/admin/route-rules")
@@ -420,6 +504,7 @@ def evaluate_route(
     if signal.subject != x_hc_agent_id:
         raise HTTPException(status_code=403, detail="Route subject does not match authenticated agent")
     result = hidden_route_engine.evaluate(signal, pep=pep_engine)
+    route_event_store.add(result)
     audit_chain.append(
         subject=signal.subject,
         action=f"route:{signal.action}",
