@@ -44,17 +44,17 @@ def _mtls_agent_certificates() -> dict[str, set[str]]:
     except json.JSONDecodeError as exc:
         raise RuntimeError("HC_MTLS_AGENT_CERTS must be a JSON object") from exc
     if not isinstance(value, dict):
-        raise RuntimeError("HC_MTLS_AGENT_CERTS must map agent IDs to fingerprint arrays")
+        raise TypeError("HC_MTLS_AGENT_CERTS must map agent IDs to fingerprint arrays")
     result: dict[str, set[str]] = {}
     for agent_id, fingerprints in value.items():
         if (
             not isinstance(agent_id, str)
-            or not agent_id
             or not isinstance(fingerprints, list)
-            or not fingerprints
             or any(not isinstance(item, str) for item in fingerprints)
         ):
-            raise RuntimeError("HC_MTLS_AGENT_CERTS contains an invalid agent or fingerprint list")
+            raise TypeError("HC_MTLS_AGENT_CERTS contains an invalid agent or fingerprint list")
+        if not agent_id or not fingerprints:
+            raise RuntimeError("HC_MTLS_AGENT_CERTS contains an empty agent or fingerprint list")
         try:
             result[agent_id] = {_normalize_certificate_fingerprint(item) for item in fingerprints}
         except ValueError as exc:
@@ -178,7 +178,7 @@ class ShieldMiddleware(BaseHTTPMiddleware):
                     request.headers.get("authorization", ""),
                     request.headers.get("x-hc-client-cert-fingerprint"),
                 )
-            except RuntimeError:
+            except (RuntimeError, TypeError):
                 return JSONResponse(
                     status_code=503,
                     content={"detail": "Workload certificate registry is misconfigured"},
