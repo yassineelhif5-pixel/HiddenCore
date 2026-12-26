@@ -13,7 +13,7 @@ The three values are part of the signed decision payload. Changing any of them i
 
 The independent verifier does not accept a free-form `pdp_decision="allow"` input. It requires a `PDPDecisionProof` carrying the signed decision envelope, and verifies its Ed25519 signature against a trusted `pdp_public_keys` key-ID map. The decision must match Identity A's workload, request ID, digest, action, resource and policy version. It also checks the decision expiry.
 
-This is important: C independently validates both the A workload proof and the PDP's signed decision before producing its own short-lived attestation. Identity B approval, when required, is separately verified and bound to the same request.
+This is important: C independently validates both the A workload proof and the PDP's signed decision before producing its own short-lived attestation. Identity B approval, when required, is separately verified and bound to the same request. A policy waiver is trusted only when the signed PDP decision includes `approval_waived=true`; the verifier does not accept a caller-supplied waiver flag.
 
 ## Enforce at the downstream PEP
 
