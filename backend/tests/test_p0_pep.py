@@ -226,3 +226,30 @@ def test_workload_authentication_rejects_short_shared_secret(monkeypatch):
     )
     assert not valid
     assert reason == "workload_secret_too_short"
+
+
+def test_workload_authentication_fails_closed_without_pep_signing_key(monkeypatch):
+    request, headers, _ = _signed_request(monkeypatch, nonce="nonce-no-pep-key-0001")
+    monkeypatch.delenv("HC_PEP_SIGNING_KEY", raising=False)
+    response = client.post(
+        "/v1/pep/authorize",
+        json=request.model_dump(mode="json"),
+        headers=headers,
+    )
+    assert response.status_code == 503
+    assert "HC_PEP_SIGNING_KEY" in response.json()["detail"]
+
+
+def test_workload_authentication_rejects_malformed_signature_header(monkeypatch):
+    secret = "agent-test-secret-with-enough-entropy"
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({"agent:test": secret}))
+    auth = WorkloadAuthenticator()
+    payload = {"action": "observe"}
+    timestamp = str(int(time.time()))
+    valid, reason = auth.verify(
+        agent_id="agent:test", method="POST", path="/v1/test",
+        timestamp=timestamp, nonce="nonce-123456789012345",
+        signature="sha256=not-a-digest", payload=payload,
+    )
+    assert not valid
+    assert reason == "invalid_signature_headers"
