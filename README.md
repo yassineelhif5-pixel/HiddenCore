@@ -60,7 +60,7 @@ The response includes the numeric score, level, recommended action, and every co
 - `GET /v1/telemetry/events` — list recent events
 - `GET /v1/telemetry/summary` — aggregate activity, tokens and reported cost
 
-Telemetry and risk history are currently process-local and lost on restart. The prototype ingestion endpoints are not authenticated and must remain on a trusted local network. Token totals and costs depend on provider adapter reporting. The prototype does not yet intercept every model or tool call automatically.
+Telemetry and risk history are currently process-local and lost on restart. All `/v1/*` endpoints require `HC_API_TOKEN`, except `/v1/admin/*`, which require the separate `HC_ADMIN_TOKEN`; explicitly identified agents must use their own provisioned credentials. These shared bearer tokens are prototype controls, not OIDC/MFA, mTLS, tenant isolation or workload identity. Token totals and costs depend on provider adapter reporting. The prototype does not yet intercept every model or tool call automatically.
 
 ## Components
 
@@ -76,11 +76,29 @@ Telemetry and risk history are currently process-local and lost on restart. The 
 
 ## Quick start
 
+The recommended Docker Compose deployment is HTTPS-only and requires an operator-provided trusted CA certificate. It does not expose FastAPI port 8000 on the host.
+
+1. Copy `.env.example` to `.env` and set `HC_PUBLIC_HOST`, `HC_ACCESS_USER`, `HC_ACCESS_PASSWORD_HASH`, `HC_ADMIN_TOKEN` and `HC_API_TOKEN`.
+2. Place the matching CA-issued certificate chain and private key in `certs/fullchain.pem` and `certs/privkey.pem`.
+3. Start the stack:
+
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
 
-Dashboard: `http://localhost:8000`; API documentation: `http://localhost:8000/docs`.
+Open `https://<HC_PUBLIC_HOST>:8443/`. See [trusted TLS deployment](#secure-by-default-https-deployment) for certificate and credential setup.
+
+For isolated local development only, run FastAPI directly on loopback:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+HC_API_TOKEN=local-dev-token HC_ADMIN_TOKEN=local-admin-token uvicorn hidden_core.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+The direct development server does not provide the Caddy TLS/Basic Auth perimeter and must not be exposed to a network.
 
 Local setup:
 
@@ -111,11 +129,11 @@ HIDDEN CORE is intended to run separately from the workloads it protects, either
 
 Read-only monitoring and active enforcement are distinct: a read-only collector cannot block a production action. Where blocking or holding is required, deploy a narrowly scoped Policy Enforcement Point (PEP) at the protected resource boundary. The PEP verifies a short-lived signed decision before applying it.
 
-The target API security model is not "encrypted strings only": it combines TLS 1.3/mTLS, short-lived certificates, Ed25519 signed request envelopes, timestamp/expiry/nonce replay protection, HC-TRIAD independent verification, and resource-scoped authorization. AES-256-GCM is used for sensitive payload encryption where required. Static API keys, passwords in URLs, and secrets in source code are not acceptable production credentials.
+The target API security model is not "encrypted strings only": the design target combines TLS 1.3/mTLS, short-lived certificates, Ed25519 signed request envelopes, timestamp/expiry/nonce replay protection, HC-TRIAD independent verification, and resource-scoped authorization. AES-256-GCM is part of the target design for sensitive payload encryption where required; these controls are not yet implemented in the current prototype. Static API keys, passwords in URLs, and secrets in source code are not acceptable production credentials.
 
 Deployment details, network boundaries, read-only roles, cloud topology, API cryptography, and production readiness requirements are documented in [Deployment Security Model](docs/DEPLOYMENT_SECURITY_MODEL.md). The three-identity protocol is described in [HC-TRIAD](docs/HC_TRIAD_SECURITY_PROTOCOL.md).
 
-**Current prototype warning:** the existing telemetry and risk API endpoints are not authenticated, histories are process-local, and production PEP enforcement and certificate lifecycle management are not implemented. Do not expose the prototype directly to the public internet.
+**Current prototype warning:** histories are process-local, and production PEP enforcement, OIDC/MFA, mTLS workload identity and certificate lifecycle automation are not implemented. The Docker Compose gateway adds HTTPS and Basic Authentication, but this does not replace per-user identity or workload authentication. Do not expose the API container directly to the public internet.
 
 
 ## Extended modules
