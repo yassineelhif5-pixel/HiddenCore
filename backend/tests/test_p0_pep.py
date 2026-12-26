@@ -196,3 +196,18 @@ def test_signed_permit_rejects_tampering_and_expiry():
     )
     assert expired.decision == "deny"
     assert expired.reason == "permit_expired_or_invalid"
+
+
+def test_workload_authentication_rejects_short_shared_secret(monkeypatch):
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({"agent:test": "too-short"}))
+    auth = WorkloadAuthenticator()
+    payload = {"action": "observe"}
+    timestamp = str(int(time.time()))
+    nonce = "nonce-123456789012345"
+    signature = auth.sign("too-short", "agent:test", "POST", "/v1/test", timestamp, nonce, payload)
+    valid, reason = auth.verify(
+        agent_id="agent:test", method="POST", path="/v1/test",
+        timestamp=timestamp, nonce=nonce, signature=signature, payload=payload,
+    )
+    assert not valid
+    assert reason == "workload_secret_too_short"
