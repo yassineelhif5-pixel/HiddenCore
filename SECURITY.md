@@ -18,8 +18,8 @@ HIDDEN CORE is an experimental prototype:
 
 The following are design targets or production requirements, not active guarantees:
 - OIDC, MFA, per-user RBAC and tenant isolation.
-- mTLS workload identity, Ed25519 signed request envelopes, nonce/replay protection and HC-TRIAD independent verification.
-- A production PEP, outbound AI-provider egress enforcement and content DLP.
+- mTLS workload identity, Ed25519 signed request envelopes, distributed nonce/replay protection and HC-TRIAD independent verification. An initial HMAC workload-signing protocol exists, but its replay state is process-local and its shared secrets are not certificate-bound.
+- Complete production PEP rollout at every protected resource and outbound AI-provider egress boundary. A reusable callback PEP and signed decision API now exist, but an authorization request alone does not enforce another application's side effect.
 - Durable audit/risk/telemetry storage, immutable signed audit checkpoints and distributed rate limiting.
 - Live LLM provider adapters, database adapters, automated model failover and provider health probes.
 - Automated certificate issuance/renewal and secret-manager integration for `secret://` references.

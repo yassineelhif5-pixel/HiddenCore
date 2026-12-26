@@ -72,6 +72,7 @@ Telemetry and risk history are currently process-local and lost on restart. All 
 | HC-Trace | Runtime telemetry and audit | Initial implementation |
 | HC-Control Center | Security and risk dashboard | Prototype |
 | ShieldHiddenCore | Agent allowlist, quarantine, transport limits and security headers | Prototype |
+| HC-WORKLOAD / HC-PEP | HMAC-signed workload requests, replay checks, scoped permits and executable PEP primitives | Initial implementation |
 | HC-RESILIENCE | Runtime degradation and circuit-breaker recommendations | Prototype |
 | HC-ALERT / HC-DATA | Alert delivery and technical metadata registry | Prototype |
 | HC-OPTIMIZER / HC-FREEPOOL | Cost recommendations and public free-model discovery | Prototype |
@@ -128,7 +129,7 @@ The target API security model is not "encrypted strings only": the design target
 
 Deployment details, network boundaries, read-only roles, cloud topology, API cryptography, and production readiness requirements are documented in [Deployment Security Model](docs/DEPLOYMENT_SECURITY_MODEL.md). The three-identity protocol is described in [HC-TRIAD](docs/HC_TRIAD_SECURITY_PROTOCOL.md).
 
-**Current prototype warning:** histories are process-local, and production PEP enforcement, OIDC/MFA, mTLS workload identity and certificate lifecycle automation are not implemented. The Docker Compose gateway adds HTTPS and Basic Authentication, but this does not replace per-user identity or workload authentication. Do not expose the API container directly to the public internet.
+**Current prototype warning:** histories and replay/permit stores are process-local. HMAC workload authentication and reusable PEP primitives now exist, but mTLS workload identity, Ed25519 envelopes, OIDC/MFA, distributed replay protection and production-wide PEP integration remain incomplete. The Docker Compose gateway adds HTTPS and Basic Authentication, but this does not replace per-user identity or workload authentication. Do not expose the API container directly to the public internet.
 
 
 ## Extended modules
@@ -187,6 +188,14 @@ Open `https://<HC_PUBLIC_HOST>:8443/`. The gateway enforces a 10 MB maximum requ
 
 For production, prefer an enterprise identity-aware access gateway or OIDC/MFA integration in front of HIDDEN CORE. Caddy Basic Authentication is an initial authenticated perimeter, not a substitute for centralized identity lifecycle, MFA, per-user roles, or audit attribution. Do not expose the FastAPI container directly.
 
+
+## P0 workload identity and Policy Enforcement Point
+
+The `POST /v1/pep/authorize` endpoint accepts only provisioned agent requests carrying an individual bearer credential and an HMAC-SHA256 signature over the canonical operation metadata, HTTP method/path, timestamp and nonce. It rejects stale signatures, tampered payloads and replayed nonces. It returns a short-lived signed decision bound to the exact subject, action and resource, signed with the separate server-only `HC_PEP_SIGNING_KEY` (minimum 32 bytes). The workload request secret cannot forge an ALLOW permit.
+
+For local integrations, use `PolicyEnforcementPoint.execute()` to ensure the protected callback is never invoked for DENY or HOLD. High-impact actions (delete, purge, export, permission, credential, secret, publish, share) are held when risk metadata is missing. For remote integrations, validate the signed response with `PermitVerifier.execute()` immediately before the protected side effect. Do not treat the authorization endpoint alone as enforcement: every protected operation must pass through a PEP at its execution boundary.
+
+The current HMAC scheme is a first implementation, not mTLS or Ed25519. Replay and permit-consumption state is in-process only and is not safe for multi-worker/multi-replica production deployments. See [P0 workload identity and PEP](docs/P0_WORKLOAD_IDENTITY_PEP.md).
 
 ## ShieldHiddenCore — application and agent protection
 
