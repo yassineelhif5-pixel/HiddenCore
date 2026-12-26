@@ -200,7 +200,7 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
         action="document.read",
         resource="document:api-test",
         operation=lambda: "executed",
-        ed25519_public_key=public_key,
+        ed25519_public_keys={"pep-2026-01": public_key},
     )
     assert result.decision == "deny"
     assert not result.executed
