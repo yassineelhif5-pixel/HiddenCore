@@ -68,6 +68,11 @@ def _decode_public_key(encoded: str) -> bytes:
     return raw
 
 
+def ed25519_is_required(agent_id: str) -> bool:
+    """Registered Ed25519 identities cannot downgrade to the legacy HMAC scheme."""
+    return bool(_agent_public_keys().get(agent_id))
+
+
 def canonical_ed25519_message(
     agent_id: str,
     key_id: str,
