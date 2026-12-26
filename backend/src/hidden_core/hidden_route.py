@@ -42,7 +42,7 @@ class RouteRule(BaseModel):
     resource_prefix: str | None = Field(default=None, max_length=300)
     min_status_code: int = Field(default=400, ge=400, le=599)
     min_latency_ms: int = Field(default=1500, ge=1, le=600000)
-    min_failure_count: int = Field(default=1, ge=1, le=1000)
+    max_failure_count: int = Field(default=1, ge=1, le=1000)
     min_risk_score: int = Field(default=50, ge=1, le=100)
     content_verification: Literal["failed", "unknown", "passed"] = "failed"
     agent_health: Literal["degraded", "unhealthy", "healthy"] = "degraded"
@@ -220,6 +220,18 @@ class HiddenRouteEngine:
         elif enforcement.decision == "hold":
             selected_action = "hold_for_review"
             reason = "PEP HOLD overrides the user routing rule"
+        elif signal.event_type == "content_verification" and signal.content_verification == "failed":
+            selected_action = "hold_for_review"
+            enforcement = EnforcementResult("hold", "Content verification failed; manual or trusted revalidation is required", matched.rule_id if matched else None, False)
+        elif signal.event_type == "agent_health" and signal.agent_health == "unhealthy":
+            selected_action = "hold_for_review"
+            enforcement = EnforcementResult("hold", "Agent health is unhealthy; isolate before further actions", matched.rule_id if matched else None, False)
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= 75:
+            selected_action = "block"
+            enforcement = EnforcementResult("deny", "Trusted risk score reached the critical threshold", matched.rule_id if matched else None, False)
+        elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= 50:
+            selected_action = "hold_for_review"
+            enforcement = EnforcementResult("hold", "Trusted risk score requires an approval assessment", matched.rule_id if matched else None, False)
         elif matched and matched.action == "block":
             enforcement = EnforcementResult("deny", "Blocked by user-defined route rule", matched.rule_id, False)
             selected_action = "block"
@@ -227,7 +239,7 @@ class HiddenRouteEngine:
             enforcement = EnforcementResult("hold", "Held by user-defined route rule", matched.rule_id, False)
             selected_action = "hold_for_review"
         elif matched and matched.action == "retry_safe":
-            if not signal.idempotent or signal.failure_count >= matched.min_failure_count:
+            if not signal.idempotent or signal.failure_count >= matched.max_failure_count:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult(
                     "hold", "Safe retry requires an idempotent action below the retry threshold",
@@ -298,7 +310,8 @@ class HiddenRouteEngine:
             "execution_blockers": execution_blockers,
             "executed": False,
             "live_routing_performed": False,
-            "protected_action_authorized": enforcement.decision == "allow",
+            "protected_action_authorized": False,
+            "execution_note": "HIDDEN ROUTE returns a plan only; a downstream PEP must independently verify a signed permit before any protected side effect.",
         }
 
 
