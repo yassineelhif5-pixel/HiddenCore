@@ -187,8 +187,10 @@ def test_switch_preflight_is_policy_aware_and_never_enables_live_execution(monke
     assert checks["credential_reference"]
     assert checks["resilience_health"]
     assert not checks["provider_adapter"]
-    assert result["preflight_passed"] is False
+    assert result["preflight_passed"] is True
     assert result["ready_for_execution"] is False
+    assert result["recommendation"] == "switch_candidate"
+    assert result["execution_blockers"] == ["provider_adapter_not_implemented"]
     assert result["execution_mode"] == "recommendation_only"
     assert result["executed"] is False
     assert result["live_switch_supported"] is False
