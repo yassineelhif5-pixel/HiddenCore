@@ -26,11 +26,11 @@ The `PolicyEnforcementPoint.execute()` library method evaluates the deterministi
 
 HC-RISK recommendations of `block` become `deny`; `require_approval` becomes `hold`. A `monitor` recommendation does not override an explicit policy allow.
 
-The remote `/v1/pep/authorize` endpoint returns a short-lived (maximum 15 seconds) HMAC-signed decision scoped to the exact subject, action and resource. A downstream PEP can use `PermitVerifier.execute()` immediately before the protected side effect. The verifier checks signature, exact scope, expiry and one-time use before invoking its callback.
+The remote `/v1/pep/authorize` endpoint returns a short-lived (maximum 15 seconds) HMAC-signed decision scoped to the exact subject, action and resource. It uses a separate server-only `HC_PEP_SIGNING_KEY` (minimum 32 bytes), never the workload's request secret, so an agent cannot forge its own ALLOW permit. A downstream PEP can use `PermitVerifier.execute()` with the separately provisioned PEP verification key immediately before the protected side effect. The verifier checks signature, exact scope, expiry and one-time use before invoking its callback.
 
 ## Important limits
 
-This is an initial symmetric HMAC protocol, **not** mTLS, Ed25519, certificate-bound identity or HC-TRIAD. Workload secrets remain bearer-equivalent shared secrets and require secure provisioning and rotation.
+This is an initial symmetric HMAC protocol, **not** mTLS, Ed25519, certificate-bound identity or HC-TRIAD. Workload secrets remain bearer-equivalent shared secrets and require secure provisioning and rotation. The PEP signing key must be provisioned only to the decision service and trusted downstream PEPs, never to the workload agent.
 
 Nonce and consumed-permit stores are process-local. They do not provide cross-worker or cross-replica replay protection. A production rollout must use an atomic shared store (for example Redis with TLS and an appropriate atomic insert/expiry operation), workload secret management, key rotation/revocation, and independent protocol review.
 
