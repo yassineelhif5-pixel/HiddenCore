@@ -48,9 +48,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
 - [x] Initial Ed25519 V2 workload request signatures with key IDs and server-side public-key registry.
 - [x] Initial Ed25519-signed decision permits with separate issuer private key and downstream public-key verification primitive.
-- [x] Initial HC-TRIAD A/B Ed25519 proof validation, C-signed short-lived attestation and PEP-side attestation verification primitive.
-- [ ] Separately deployed HC-TRIAD verifier service, mTLS/certificate lifecycle, trusted key-ID registry/rotation and revocation distribution.
-- [ ] Bind HC-TRIAD attestations to signed PEP permits and enforce at real resource/LLM egress boundaries.
+- [ ] Independent HC-TRIAD verifier, trusted key-ID registry/rotation and revocation distribution.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
@@ -92,7 +90,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Configuration drift detection.
 - [ ] Durable checkpoints and recovery orchestration.
 - [ ] Compensating actions for non-transactional workflows.
-- [ ] Implement and independently test the three-identity cryptographic protocol.
+- [x] Initial HC-TRIAD cryptographic library: A/B Ed25519 proof verification, signed PDP decision verification, C attestations and shared anti-replay.
+- [ ] Separately deploy Identity C verifier; integrate mandatory attestation checks at all resource and LLM egress PEPs.
 
 ## Production-readiness gate
 
