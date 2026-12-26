@@ -50,7 +50,7 @@ function renderRouteRules(){
  for(const rule of routeRules){
   const card=document.createElement("article");card.className="route-rule";
   const title=document.createElement("b");title.textContent=rule.name+" · "+(routeLabels[rule.trigger]||rule.trigger);
-  const detail=document.createElement("p");detail.textContent="Priorité "+rule.priority+" · "+(routeLabels[rule.action]||rule.action)+" · "+(rule.agent_id||"Tous les agents")+" · "+(rule.action||"");
+  const detail=document.createElement("p");detail.textContent="Priorité "+rule.priority+" · "+(routeLabels[rule.route_action]||rule.route_action)+" · "+(rule.agent_id||"Tous les agents")+" · "+(rule.action||"");
   const status=document.createElement("span");status.className="route-state";status.textContent=rule.enabled?"ACTIVE":"DÉSACTIVÉE";
   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Supprimer";
   remove.addEventListener("click",()=>{routeRules=routeRules.filter(x=>x.rule_id!==rule.rule_id);renderRouteRules();$("route-save-status").textContent="Modifications non enregistrées.";});
@@ -72,16 +72,13 @@ $("route-add").addEventListener("click",()=>{
  const rule={
   rule_id:crypto.randomUUID(),name:$("route-name").value.trim(),enabled:true,
   priority:Math.max(1,Math.min(10000,Number($("route-priority").value)||100)),
-  trigger,action,agent_id:$("route-agent").value.trim()||null,
-  action:$("route-operation").value.trim()||null,
+  trigger,route_action:action,agent_id:$("route-agent").value.trim()||null,
+  operation:$("route-operation").value.trim()||null,
   resource_prefix:$("route-resource").value.trim()||null,
   min_status_code:Math.max(400,Math.min(599,threshold)),
   min_latency_ms:threshold,min_risk_score:Math.min(100,threshold),
   target_model_id:targetModel||null,target_language:targetLanguage||null
  };
- // Preserve the route action separately from the optional API operation filter.
- rule.route_action=action;rule.action=$("route-operation").value.trim()||null;
- routeRules.push({...rule,action:rule.route_action});delete rule.route_action;
  renderRouteRules();$("route-status").textContent="Règle ajoutée localement. Enregistrez pour l'appliquer.";
  $("route-name").value="";
 });
