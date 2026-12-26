@@ -16,6 +16,7 @@ def _signed_request(monkeypatch, *, nonce="nonce-123456789012345", action="docum
     secret = "agent-test-secret-with-enough-entropy"
     agent_id = "agent:invoice-reader"
     monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({agent_id: secret}))
+    monkeypatch.setenv("HC_PEP_SIGNING_KEY", "server-pep-signing-secret-with-entropy-123")
     request = PEPAuthorizationRequest(
         subject=agent_id,
         action=action,
@@ -47,6 +48,20 @@ def test_workload_authentication_accepts_valid_signature_and_rejects_replay(monk
     )
     assert response.status_code == 200
     assert response.json()["decision"] == "allow"
+    permit = SignedDecision(**response.json())
+    verifier = PermitVerifier()
+    assert verifier.execute(
+        permit, secret="server-pep-signing-secret-with-entropy-123",
+        subject=request.subject, action=request.action, resource=request.resource,
+        operation=lambda: "protected-effect",
+    ).executed
+    forged = PermitVerifier().execute(
+        permit, secret=headers["Authorization"].removeprefix("Bearer "),
+        subject=request.subject, action=request.action, resource=request.resource,
+        operation=lambda: "forged-effect",
+    )
+    assert forged.decision == "deny"
+    assert forged.reason == "permit_signature_invalid"
     replay = client.post(
         "/v1/pep/authorize",
         json=request.model_dump(mode="json"),
