@@ -46,6 +46,7 @@ class SignedDecision:
     request_id: str | None = None
     request_digest: str | None = None
     policy_version: str | None = None
+    approval_waived: bool = False
 
 
 def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
@@ -60,6 +61,7 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
         "request_id": decision.request_id,
         "request_digest": decision.request_digest,
         "policy_version": decision.policy_version,
+        "approval_waived": decision.approval_waived,
     }
 
 
@@ -91,6 +93,7 @@ def sign_decision(
     request_id: str | None = None,
     request_digest: str | None = None,
     policy_version: str | None = None,
+    approval_waived: bool = False,
 ) -> SignedDecision:
     issued_at = int(time.time()) if now is None else now
     unsigned = SignedDecision(
@@ -99,6 +102,7 @@ def sign_decision(
         expires_at=issued_at + max(1, min(30, ttl_seconds)), signature="",
         signature_algorithm=algorithm, key_id=key_id,
         request_id=request_id, request_digest=request_digest, policy_version=policy_version,
+        approval_waived=approval_waived,
     )
     raw = json.dumps(_decision_payload(unsigned), sort_keys=True, separators=(",", ":")).encode()
     if algorithm == "hmac-sha256":
