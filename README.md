@@ -190,7 +190,7 @@ For production, prefer an enterprise identity-aware access gateway or OIDC/MFA i
 
 ## ShieldHiddenCore — application and agent protection
 
-ShieldHiddenCore is an HTTP perimeter guard activated on the FastAPI application. It rejects suspicious traversal and common scanner paths, rejects unsupported HTTP methods, applies a 10 MB request-body cap at the Caddy gateway and a sliding-window request limit (120 requests per 60 seconds per approved agent identity; other traffic is keyed by the immediate peer address (behind the single Caddy gateway this is a shared gateway bucket)), validates explicitly identified agents against unique server-side credentials, and adds browser security headers. Any application cookie emitted in the future is hardened with Secure, HttpOnly and SameSite=Strict attributes. API responses are marked no-store.
+ShieldHiddenCore is an HTTP perimeter guard activated on the FastAPI application. It rejects suspicious traversal and common scanner paths, rejects unsupported HTTP methods, applies a 10 MB request-body cap at the Caddy gateway and a sliding-window request limit (120 requests per 60 seconds per approved agent identity; other traffic is keyed by the gateway-overwritten X-Real-IP value), validates explicitly identified agents against unique server-side credentials, and adds browser security headers. Any application cookie emitted in the future is hardened with Secure, HttpOnly and SameSite=Strict attributes. API responses are marked no-store.
 
 Provision agent credentials in the server environment using `HC_AGENT_TOKENS` as a JSON object mapping agent IDs to independent long random tokens. Example local `.env` value (replace with unique secrets):
 
