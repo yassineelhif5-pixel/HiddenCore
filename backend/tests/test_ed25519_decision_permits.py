@@ -131,7 +131,7 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
     monkeypatch.setenv("HC_PEP_DECISION_ALGORITHM", "ed25519")
     monkeypatch.setenv("HC_PEP_ED25519_PRIVATE_KEY", private_key)
     monkeypatch.setenv("HC_PEP_ED25519_KEY_ID", "pep-2026-01")
-     request = PEPAuthorizationRequest(
+    request = PEPAuthorizationRequest(
         subject=agent_id,
         action="document.read",
         resource="document:api-test",
