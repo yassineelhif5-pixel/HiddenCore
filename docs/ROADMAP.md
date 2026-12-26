@@ -41,7 +41,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Security response headers and private static-asset browser caching.
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
 - [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (single process only).\n- [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.\n- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
-- [x] HMAC-signed request envelopes, timestamp validation and in-process nonce/replay protection.\n- [ ] Ed25519 signed request envelopes, distributed replay protection and independent HC-TRIAD verifier.
+- [x] HMAC-signed request envelopes, timestamp validation and in-process nonce/replay protection.\n- [ ] Ed25519 signed request envelopes and independent HC-TRIAD verifier.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
@@ -54,7 +54,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] HC-MCP: optional stdio tools for risk, telemetry, recommendations and alerts.
 - [ ] Durable alert outbox, retries, dead-letter queue and background delivery worker.
 - [ ] Real read-only source connectors and per-source workload identity.
-- [ ] Durable Redis/TLS and managed secret-store integration.
+- [ ] Production Redis/TLS HA, monitoring and managed secret-store integration.
 - [ ] Full integration tests against controlled provider and database test environments.
 
 ## 0.6 — HC-RESILIENCE and HC-FREEPOOL
