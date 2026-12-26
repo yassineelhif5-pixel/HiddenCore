@@ -1,3 +1,7 @@
+# Implementation status: DESIGN SPECIFICATION ONLY
+
+The identities, signatures, independent verifier, replay store and PEP described below are target architecture. They are **not implemented** in the current HIDDEN CORE prototype. Do not interpret this document as evidence that HC-TRIAD is active or that the current API enforces its protocol.
+
 # HC-TRIAD: Three-Identity Security Protocol
 
 ## Purpose
