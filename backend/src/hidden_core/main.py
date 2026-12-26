@@ -12,7 +12,6 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from dataclasses import asdict
-from uuid import uuid4
 
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
@@ -283,7 +282,7 @@ def authorize_protected_operation(
     if decision_algorithm not in {"hmac-sha256", "ed25519"}:
         raise HTTPException(status_code=503, detail="Unsupported PEP decision signature algorithm")
     payload = request.model_dump(mode="json")
-    request_id = str(uuid4())
+    request_id = x_hc_nonce
     request_digest = hashlib.sha256(
         json.dumps(
             payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
