@@ -2,6 +2,7 @@ import json
 import time
 
 from fastapi import Response
+from fastapi.testclient import TestClient
 
 from hidden_core.hidden_route import RouteRule, RouteRuleSet, route_event_store, route_rule_store
 from hidden_core.main import app
