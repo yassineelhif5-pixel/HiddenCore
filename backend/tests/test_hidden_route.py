@@ -230,7 +230,7 @@ def test_route_signal_rejects_risk_metadata_for_another_resource():
 def test_admin_route_rules_api_and_authenticated_evaluation(monkeypatch, tmp_path):
     monkeypatch.setenv("HC_ADMIN_TOKEN", "admin-test-token-long-enough")
     monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({"agent:reader": "agent-test-token-long-enough"}))
-    monkeypatch.setenv("HC_ROUTE_RULES_PATH", str(tmp_path / "route-rules.json"))
+    monkeypatch.setattr("hidden_core.main.route_rule_store.path", tmp_path / "route-rules.json")
     client = TestClient(app)
     admin = {"Authorization": "Bearer admin-test-token-long-enough"}
     saved = client.put(
