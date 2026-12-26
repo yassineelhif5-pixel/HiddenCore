@@ -46,7 +46,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] mTLS workload identity, certificate lifecycle automation and revocation.
 - [x] HMAC-signed request envelopes and timestamp validation.
 - [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
-- [ ] Ed25519 signed request envelopes and independent HC-TRIAD verifier.
+- [x] Initial Ed25519 V2 workload request signatures with key IDs and server-side public-key registry.
+- [ ] Ed25519-signed decision permits and independent HC-TRIAD verifier.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
