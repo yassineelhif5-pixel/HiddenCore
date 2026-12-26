@@ -242,3 +242,16 @@ def test_triad_attestation_rejects_expired_or_wrong_scope():
         **{**args, "expected_resource": "document:other"},
         clock=lambda: 10_001,
     )
+
+
+def test_triad_policy_can_explicitly_waive_identity_b_approval():
+    workload, _, verifier, _ = _proofs()
+    attestation = verifier.verify_and_attest(
+        workload,
+        pdp_decision="allow",
+        expected_policy_version="policy-v7",
+        approval_required=True,
+        policy_waives_approval=True,
+    )
+    assert attestation.decision == "allow"
+    assert attestation.approver_id is None
