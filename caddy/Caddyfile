@@ -26,5 +26,8 @@
     -Server
   }
 
-  reverse_proxy api:8000
+  reverse_proxy api:8000 {
+    # Overwrite any client-supplied value; Shield uses this gateway-authenticated peer address.
+    header_up X-Real-IP {remote_host}
+  }
 }
