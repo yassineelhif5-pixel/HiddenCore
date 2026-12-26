@@ -1,0 +1,8 @@
+services:
+  api:
+    environment:
+      HC_MTLS_REQUIRED: ${HC_MTLS_REQUIRED:-true}
+      HC_MTLS_AGENT_CERTS: ${HC_MTLS_AGENT_CERTS:?Set HC_MTLS_AGENT_CERTS to the per-agent SHA-256 certificate fingerprint registry}
+  gateway:
+    volumes:
+      - ./caddy/Caddyfile.mtls:/etc/caddy/Caddyfile:ro

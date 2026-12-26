@@ -18,7 +18,7 @@ HIDDEN CORE is an experimental prototype:
 
 The following are design targets or production requirements, not active guarantees:
 - OIDC, MFA, per-user RBAC and tenant isolation.
-- mTLS workload identity, automated certificate lifecycle and HC-TRIAD independent verification. Workload requests support HMAC-SHA256 and initial Ed25519 V2 signatures. Nonce and permit replay protection use shared Redis atomic operations only when every replica uses the same TLS-protected `HC_REDIS_URL`; otherwise the fallback is process-local.
+- Automated certificate issuance/renewal, CA-key management and HC-TRIAD independent verification. An optional Caddy mTLS profile validates client certificates against an operator-supplied CA and the API binds agent IDs to registered SHA-256 leaf-certificate fingerprints; the per-agent bearer token remains required. Workload requests support HMAC-SHA256 and initial Ed25519 V2 signatures. Nonce and permit replay protection use shared Redis atomic operations only when every replica uses the same TLS-protected `HC_REDIS_URL`; otherwise the fallback is process-local.
 - Complete production PEP rollout at every protected resource and outbound AI-provider egress boundary. A reusable callback PEP and signed decision API now exist; decision permits support HMAC by default and optional Ed25519 signatures with a trusted downstream key-ID registry. An authorization request alone does not enforce another application's side effect.
 - Durable audit/risk/telemetry storage, immutable signed audit checkpoints and distributed rate limiting.
 - Live LLM provider adapters, database adapters, automated model failover and provider health probes.
@@ -30,7 +30,7 @@ The following are design targets or production requirements, not active guarante
 - Use independent high-entropy values for gateway, admin, API and agent credentials.
 - Keep the API container on a private network. Do not publish port 8000 or bypass the gateway in shared environments.
 - Restrict inbound port 8443 to approved networks and rotate credentials after suspected exposure.
-- Use private, TLS-protected Redis where configured. Protect settings volumes and backups.
+- Use private, TLS-protected Redis where configured. Protect settings volumes and backups. For the mTLS profile, protect the client CA private key in managed PKI, mount only its public certificate into Caddy, and keep `HC_MTLS_AGENT_CERTS` in the deployment secret store.
 - Treat risk, telemetry and alert input as untrusted until supplied by a trusted workload adapter.
 - Do not use this prototype as the sole control for high-impact production actions.
 
