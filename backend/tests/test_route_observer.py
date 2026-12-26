@@ -1,19 +1,22 @@
 import json
 import time
 
-from fastapi import Response
+from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
 from hidden_core.hidden_route import RouteRule, RouteRuleSet, route_event_store, route_rule_store
-from hidden_core.main import app
+from hidden_core.main import RouteObservationMiddleware, app
+
+observer_test_app = FastAPI()
+observer_test_app.add_middleware(RouteObservationMiddleware)
 
 
-@app.get("/v1/test-route-observer-error")
+@observer_test_app.get("/v1/test-route-observer-error")
 def _test_route_observer_error():
     return Response(status_code=503)
 
 
-@app.get("/v1/test-route-observer-latency")
+@observer_test_app.get("/v1/test-route-observer-latency")
 def _test_route_observer_latency():
     time.sleep(0.02)
     return {"ok": True}
@@ -34,7 +37,7 @@ def test_api_5xx_is_automatically_routed_and_journaled(monkeypatch):
         json.dumps({"agent:invoice-reader": "route-observer-test-token"}),
     )
     route_event_store.clear()
-    client = TestClient(app)
+    client = TestClient(observer_test_app)
     response = client.get("/v1/test-route-observer-error", headers=_headers())
     assert response.status_code == 503
     events = route_event_store.list()
@@ -65,7 +68,7 @@ def test_latency_rule_automatically_routes_slow_api_response(monkeypatch):
     )
     route_event_store.clear()
     try:
-        client = TestClient(app)
+        client = TestClient(observer_test_app)
         response = client.get("/v1/test-route-observer-latency", headers=_headers())
         assert response.status_code == 200
         events = route_event_store.list()
