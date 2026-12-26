@@ -86,7 +86,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] `/ghost` read-only simulation skill.
 - [x] `/switch` policy-aware failover preflight skill.
 - [x] Integrate `/ghost` and `/switch` with live policy, risk and read-only resilience APIs.
-- [x] Add authenticated API and MCP tools with end-to-end dry-run tests and host installation guidance.
+- [x] Add authenticated API and MCP tools with dry-run tests and host installation guidance.
+- [ ] Bridge remote MCP hosts to the API's live policy/health state; add external host compatibility tests.
 - [ ] Add real provider adapters, trusted live-switch orchestration, canary and rollback enforcement.
 
 ## 0.8 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD
