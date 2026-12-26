@@ -138,7 +138,8 @@ All route responses have `executed=false`, `live_routing_performed=false` and `p
 ## Operational limitations
 
 - Rule storage is local file-backed; a shared multi-replica rule store and distributed change audit remain future work.
-- Route evaluation currently runs after a caller or trusted adapter submits a signal; automatic interception/proxying of all APIs is not yet implemented.
+- The built-in observer sees API responses handled by this HIDDEN CORE instance only. External API clients/connectors must call the route endpoint or install an adapter; HIDDEN ROUTE is not a transparent network proxy.
+- Automatic 5xx/429 and latency observations are post-response detection. They cannot retroactively prevent the failed request; pre-execution PEP enforcement is still required at the protected resource boundary.
 - Risk and health signal provenance needs trusted collectors and signature-bound source identity.
 - No live retries, model switches, quarantine changes, schema rewrites or message translations occur.
 - Passing CI does not establish production readiness; complete the production-readiness gate in the main README.
