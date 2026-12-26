@@ -28,7 +28,7 @@ Content-Type: application/json
 }
 ```
 
-The context is restricted to scalar technical metadata keys (`environment`, `tenant_id`, `region`, `channel`, `request_type`, `data_classification`, `priority`, `model_id`, `provider_id`, `latency_ms`, `token_count`, `cost_estimate`, `request_size_bytes`); prompts, documents and nested business payloads are rejected. The response is labeled `SIMULATED` and includes the policy decision, optional risk assessment, an observed resilience snapshot, suggested tests and a rollback statement. It always reports `executed=false`, `state_changed=false` and `protected_callback_invoked=false`. High-impact actions without matching risk metadata return HOLD; unmatched policy returns DENY.
+The context is restricted to scalar technical metadata keys (`environment`, `region`, `request_id`, `trace_id`, `verified`, `network_zone`, `workload_type`); prompts, documents and nested business payloads are rejected. The response is labeled `SIMULATED` and includes the policy decision, optional risk assessment, an observed resilience snapshot, suggested tests and a rollback statement. It always reports `executed=false`, `state_changed=false` and `protected_callback_invoked=false`. High-impact actions without matching risk metadata return HOLD; unmatched policy returns DENY.
 
 ## /switch API example
 
