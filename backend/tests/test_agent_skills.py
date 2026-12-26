@@ -140,6 +140,16 @@ def test_ghost_rejects_business_payload_in_context():
         )
 
 
+def test_ghost_rejects_nested_context_values():
+    with pytest.raises(TypeError, match="scalar technical metadata"):
+        GhostSimulationRequest(
+            subject="agent:reader",
+            action="document.read",
+            resource="document:123",
+            context={"environment": {"customer": "private"}},
+        )
+
+
 def test_ghost_rejects_risk_metadata_for_another_scope():
     try:
         GhostSimulationRequest(
