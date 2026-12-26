@@ -271,3 +271,69 @@ def test_pep_holds_high_impact_action_when_risk_metadata_is_missing():
     assert result.reason == "HC-RISK metadata is required for this high-impact action"
     assert not result.executed
     assert called == []
+
+
+def test_workload_nonce_is_shared_between_authenticator_instances(monkeypatch):
+    from hidden_core.replay_store import MemoryReplayStore
+
+    secret = "agent-test-secret-with-enough-entropy"
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({"agent:shared": secret}))
+    store = MemoryReplayStore()
+    first = WorkloadAuthenticator(replay_store=store)
+    second = WorkloadAuthenticator(replay_store=store)
+    payload = {"action": "observe"}
+    timestamp = str(int(time.time()))
+    nonce = "nonce-shared-123456789"
+    signature = first.sign(secret, "agent:shared", "POST", "/v1/test", timestamp, nonce, payload)
+    kwargs = dict(
+        agent_id="agent:shared", method="POST", path="/v1/test",
+        timestamp=timestamp, nonce=nonce, signature=signature, payload=payload,
+    )
+    assert first.verify(**kwargs) == (True, "verified")
+    assert second.verify(**kwargs) == (False, "request_replay_detected")
+
+
+def test_permit_consumption_is_shared_between_verifier_instances():
+    from hidden_core.replay_store import MemoryReplayStore
+
+    now = 2_000
+    store = MemoryReplayStore(clock=lambda: now)
+    first = PermitVerifier(clock=lambda: now, replay_store=store)
+    second = PermitVerifier(clock=lambda: now, replay_store=store)
+    permit = sign_decision(
+        secret="permit-secret", subject="agent:shared", action="document.read",
+        resource="document:123", decision="allow", reason="matched",
+        policy_id="policy-1", ttl_seconds=15, now=now,
+    )
+    called = []
+    args = dict(
+        decision=permit, secret="permit-secret", subject="agent:shared",
+        action="document.read", resource="document:123",
+        operation=lambda: called.append("executed"),
+    )
+    assert first.execute(**args).executed
+    replay = second.execute(**args)
+    assert replay.decision == "deny"
+    assert replay.reason == "permit_replay_detected"
+    assert called == ["executed"]
+
+
+def test_workload_authentication_fails_closed_when_replay_store_is_unavailable(monkeypatch):
+    secret = "agent-test-secret-with-enough-entropy"
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({"agent:shared": secret}))
+
+    class BrokenStore:
+        def consume_once(self, key, ttl_seconds):
+            raise ConnectionError("redis unavailable")
+
+    auth = WorkloadAuthenticator(replay_store=BrokenStore())
+    payload = {"action": "observe"}
+    timestamp = str(int(time.time()))
+    nonce = "nonce-store-down-12345"
+    signature = auth.sign(secret, "agent:shared", "POST", "/v1/test", timestamp, nonce, payload)
+    valid, reason = auth.verify(
+        agent_id="agent:shared", method="POST", path="/v1/test",
+        timestamp=timestamp, nonce=nonce, signature=signature, payload=payload,
+    )
+    assert not valid
+    assert reason == "replay_store_unavailable"
