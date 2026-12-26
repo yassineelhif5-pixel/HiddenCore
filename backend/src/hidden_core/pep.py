@@ -1,14 +1,19 @@
 """Policy Enforcement Point primitives and short-lived signed decisions."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+import re
 from typing import Any
 from uuid import uuid4
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
@@ -36,6 +41,8 @@ class SignedDecision:
     issued_at: int
     expires_at: int
     signature: str
+    signature_algorithm: str = "hmac-sha256"
+    key_id: str | None = None
 
 
 def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
@@ -45,22 +52,61 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
         "decision": decision.decision, "reason": decision.reason,
         "policy_id": decision.policy_id, "issued_at": decision.issued_at,
         "expires_at": decision.expires_at,
+        "signature_algorithm": decision.signature_algorithm,
+        "key_id": decision.key_id,
     }
 
 
+def _decode_key(encoded: str, expected_length: int) -> bytes:
+    if not isinstance(encoded, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
+        raise ValueError("Ed25519 values must use unpadded base64url encoding")
+    try:
+        padded = encoded + "=" * (-len(encoded) % 4)
+        raw = base64.b64decode(padded, altchars=b"-_", validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise ValueError("Invalid base64url Ed25519 value") from exc
+    if len(raw) != expected_length:
+        raise ValueError(f"Ed25519 value must contain exactly {expected_length} bytes")
+    return raw
+
+
+_KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
 def sign_decision(
-    *, secret: str, subject: str, action: str, resource: str, decision: str,
-    reason: str, policy_id: str | None, ttl_seconds: int = 15,
+    *,
+    secret: str | None,
+    subject: str,
+    action: str,
+    resource: str,
+    decision: str,
+    reason: str,
+    policy_id: str | None,
+    ttl_seconds: int = 15,
     now: int | None = None,
+    algorithm: str = "hmac-sha256",
+    ed25519_private_key: str | None = None,
+    key_id: str | None = None,
 ) -> SignedDecision:
     issued_at = int(time.time()) if now is None else now
     unsigned = SignedDecision(
         decision_id=str(uuid4()), subject=subject, action=action, resource=resource,
         decision=decision, reason=reason, policy_id=policy_id, issued_at=issued_at,
         expires_at=issued_at + max(1, min(30, ttl_seconds)), signature="",
+        signature_algorithm=algorithm, key_id=key_id,
     )
     raw = json.dumps(_decision_payload(unsigned), sort_keys=True, separators=(",", ":")).encode()
-    signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    if algorithm == "hmac-sha256":
+        if not secret:
+            raise ValueError("HMAC decision signing key is required")
+        signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+    elif algorithm == "ed25519":
+        if not ed25519_private_key or not key_id or not _KEY_ID_PATTERN.fullmatch(key_id):
+            raise ValueError("Ed25519 decision signing requires a valid key ID and private key")
+        private_key = Ed25519PrivateKey.from_private_bytes(_decode_key(ed25519_private_key, 32))
+        signature = "ed25519=" + base64.urlsafe_b64encode(private_key.sign(raw)).decode().rstrip("=")
+    else:
+        raise ValueError("Unsupported decision signature algorithm")
     return SignedDecision(**{**_decision_payload(unsigned), "signature": signature})
 
 
@@ -128,8 +174,9 @@ class PermitVerifier:
         self.replay_store = replay_store or build_replay_store()
 
     def execute(
-        self, decision: SignedDecision, *, secret: str, subject: str, action: str,
+        self, decision: SignedDecision, *, secret: str | None, subject: str, action: str,
         resource: str, operation: Callable[[], Any],
+        ed25519_public_keys: Mapping[str, str] | None = None,
     ) -> EnforcementResult:
         if decision.decision != "allow":
             return EnforcementResult(decision.decision, decision.reason, decision.policy_id, False)
@@ -142,8 +189,31 @@ class PermitVerifier:
         ):
             return EnforcementResult("deny", "permit_expired_or_invalid", decision.policy_id, False)
         raw = json.dumps(_decision_payload(decision), sort_keys=True, separators=(",", ":")).encode()
-        expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(expected, decision.signature):
+        if decision.signature_algorithm == "hmac-sha256":
+            if not secret:
+                return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
+            expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+            valid_signature = hmac.compare_digest(expected, decision.signature)
+        elif decision.signature_algorithm == "ed25519":
+            if (
+                not ed25519_public_keys
+                or not decision.key_id
+                or not _KEY_ID_PATTERN.fullmatch(decision.key_id)
+                or decision.key_id not in ed25519_public_keys
+                or not decision.signature.startswith("ed25519=")
+            ):
+                return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
+            try:
+                trusted_encoded_key = ed25519_public_keys[decision.key_id]
+                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_encoded_key, 32))
+                signature_bytes = _decode_key(decision.signature.removeprefix("ed25519="), 64)
+                public_key.verify(signature_bytes, raw)
+                valid_signature = True
+            except (ValueError, InvalidSignature):
+                valid_signature = False
+        else:
+            return EnforcementResult("deny", "permit_signature_algorithm_unsupported", decision.policy_id, False)
+        if not valid_signature:
             return EnforcementResult("deny", "permit_signature_invalid", decision.policy_id, False)
         try:
             accepted = self.replay_store.consume_once(
