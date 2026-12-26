@@ -37,7 +37,7 @@ def _key_pair():
     return encode(private_raw), encode(public_raw)
 
 
-def _proofs(pdp_decision="allow"):
+def _proofs(pdp_decision="allow", approval_waived=False):
     workload_private, workload_public = _key_pair()
     approval_private, approval_public = _key_pair()
     pdp_private, pdp_public = _key_pair()
@@ -87,6 +87,7 @@ def _proofs(pdp_decision="allow"):
         request_digest=workload.request_digest,
         policy_version=workload.policy_version,
         signature="",
+        approval_waived=approval_waived,
     )
     pdp_proof = replace(
         pdp_proof, signature=sign_pdp_decision_proof(pdp_proof, pdp_private)
@@ -278,13 +279,12 @@ def test_triad_attestation_rejects_expired_or_wrong_scope():
 
 
 def test_triad_policy_can_explicitly_waive_identity_b_approval():
-    workload, _, pdp_proof, verifier, _ = _proofs()
+    workload, _, pdp_proof, verifier, _ = _proofs(approval_waived=True)
     attestation = verifier.verify_and_attest(
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v7",
         approval_required=True,
-        policy_waives_approval=True,
     )
     assert attestation.decision == "allow"
     assert attestation.approver_id is None
