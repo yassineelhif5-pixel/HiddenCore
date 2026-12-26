@@ -51,12 +51,12 @@ def _switch_request(**overrides):
     values = {
         "subject": "agent:finance",
         "target_model_id": "model-target",
-        "resource": "model:target",
+        "resource": "model:model-target",
         "optimization": _optimization(),
         "risk": RiskAssessmentRequest(
             agent_id="agent:finance",
             action="model.switch",
-            resource="model:target",
+            resource="model:model-target",
             data_sensitivity="public",
             privilege_level="standard",
         ),
@@ -191,7 +191,7 @@ def test_switch_preflight_holds_when_risk_requires_approval(monkeypatch):
         risk=RiskAssessmentRequest(
             agent_id="agent:finance",
             action="model.switch",
-            resource="model:target",
+            resource="model:model-target",
             data_sensitivity="restricted",
             privilege_level="admin",
             external_destination=True,
@@ -273,12 +273,12 @@ def test_ghost_and_switch_api_endpoints_require_authenticated_agent(monkeypatch)
         json={
             "subject": agent_id,
             "target_model_id": "model-target",
-            "resource": "model:target",
+            "resource": "model:model-target",
             "optimization": _optimization().model_dump(mode="json"),
             "risk": RiskAssessmentRequest(
                 agent_id=agent_id,
                 action="model.switch",
-                resource="model:target",
+                resource="model:model-target",
                 data_sensitivity="public",
             ).model_dump(mode="json"),
         },
