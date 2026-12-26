@@ -153,14 +153,14 @@ class TriadKeyRegistry:
             self._entries[(identity_type, identity_id, key_id)] = item
 
     @classmethod
-    def from_json(cls, raw: str) -> "TriadKeyRegistry":
+    def from_json(cls, raw: str) -> TriadKeyRegistry:
         try:
             document = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise ValueError("HC_TRIAD_TRUST_REGISTRY must be valid JSON") from exc
         if (
             not isinstance(document, dict)
-            or document.get("version") != 1
+            or type(document.get("version")) is not int\n            or document.get("version") != 1
             or not isinstance(document.get("keys"), dict)
             or set(document) != {"version", "keys"}
         ):
