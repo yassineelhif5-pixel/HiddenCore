@@ -318,6 +318,7 @@ class HCTriadVerifier:
             or decision_proof.decision not in {"allow", "deny", "hold"}
             or decision_proof.signature_algorithm != "ed25519"
             or not decision_proof.key_id
+            or not _KEY_ID.fullmatch(decision_proof.key_id)
         ):
             raise TriadVerificationError("pdp_decision_scope_or_algorithm_mismatch")
         self._validate_time(
