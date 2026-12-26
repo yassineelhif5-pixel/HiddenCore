@@ -36,9 +36,6 @@ def _signal(**overrides):
 
 def _engine(*rules, translation=False):
     return HiddenRouteEngine(
-        store=RouteRuleStore.__new__(RouteRuleStore),
-        translation_adapter_available=translation,
-    ) if not rules else HiddenRouteEngine(
         store=_MemoryRuleStore(RouteRuleSet(rules=list(rules))),
         translation_adapter_available=translation,
     )
@@ -244,7 +241,7 @@ def test_admin_route_rules_api_and_authenticated_evaluation(monkeypatch, tmp_pat
             "rules": [{
                 "name": "Block failed verification",
                 "trigger": "content_verification",
-                "route_action": "block",
+                "route_action": "hold_for_review",
                 "content_verification": "failed",
             }],
         },
@@ -253,7 +250,7 @@ def test_admin_route_rules_api_and_authenticated_evaluation(monkeypatch, tmp_pat
     assert len(saved.json()["rules"]) == 1
     listed = client.get("/v1/admin/route-rules", headers=admin)
     assert listed.status_code == 200
-    assert listed.json()["rules"][0]["route_action"] == "block"
+    assert listed.json()["rules"][0]["route_action"] == "hold_for_review"
 
     result = client.post(
         "/v1/route/evaluate",
