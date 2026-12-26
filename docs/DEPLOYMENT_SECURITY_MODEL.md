@@ -1,6 +1,6 @@
 # Implementation status
 
-This document describes the intended deployment and security architecture. It is **not a statement that all controls are implemented**. The current prototype implements a Caddy HTTPS/Basic Auth gateway and shared bearer-token checks, but does not yet implement mTLS workload identity, Ed25519 signed envelopes, HC-TRIAD verification, durable replay protection, OIDC/MFA, tenant isolation or production PEP enforcement. See [SECURITY.md](../SECURITY.md) and [ROADMAP.md](ROADMAP.md) for the current readiness gap.
+This document describes the intended deployment and security architecture. It is **not a statement that all controls are implemented**. The current prototype implements a Caddy HTTPS/Basic Auth gateway, shared bearer-token checks, an initial Ed25519 V2 workload-request signature path and a shared replay-store abstraction. Redis-backed atomic replay protection is cross-worker/cross-replica only when every instance is configured with the same TLS-protected `HC_REDIS_URL`; the default memory fallback is process-local. mTLS workload identity, Ed25519-signed decision permits, HC-TRIAD verification, OIDC/MFA, tenant isolation, durable audit storage and production-wide PEP enforcement remain incomplete. See [SECURITY.md](../SECURITY.md) and [ROADMAP.md](ROADMAP.md) for the current readiness gap.
 
 # HIDDEN CORE Deployment and API Exposure Model
 
@@ -85,7 +85,7 @@ The monitoring connector and enforcement PEP are separate identities. A compromi
 
 ## Prototype status
 
-The current repository is an experimental FastAPI prototype. Its telemetry and risk endpoints are protected by shared API bearer-token authentication, but history is process-local and no production PEP or certificate lifecycle is implemented. Do not expose the current prototype directly to the public internet or treat its read-only design documentation as an implemented security boundary.
+The current repository is an experimental FastAPI prototype. Telemetry and risk history remain process-local. Workload requests support HMAC-SHA256 and an initial Ed25519 V2 signature path, but both still require the per-agent bearer credential. Replay and permit consumption use Redis atomic operations only when `HC_REDIS_URL` is configured; otherwise they fall back to process-local memory. PEP decision permits remain HMAC-signed. mTLS certificate lifecycle, OIDC/MFA, Ed25519 decision signatures, HC-TRIAD verification, durable audit storage and production-wide PEP enforcement are not implemented. Do not expose the current prototype directly to the public internet or treat its read-only design documentation as an implemented security boundary.
 
 
 ## API authentication baseline
