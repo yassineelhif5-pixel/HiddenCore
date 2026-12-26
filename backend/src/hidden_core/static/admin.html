@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1d"><title>HIDDEN CORE — Administration</title>
+  <link rel="stylesheet" href="/assets/admin.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="/">◈ <span>HIDDEN CORE</span></a>
+    <p class="side-label">ADMINISTRATION</p>
+    <a href="/" class="nav">← Retour au dashboard</a>
+    <a href="#stats" class="nav active">Vue d'ensemble</a>
+    <a href="#model" class="nav">Fournisseur IA</a>
+    <a href="#freepool" class="nav">HC-FREEPOOL</a>
+    <a href="#shield" class="nav">ShieldHiddenCore</a>
+    <a href="#database" class="nav">Base de données</a>
+    <a href="#cache" class="nav">Cache</a>
+    <a href="#risk" class="nav">Paramètres de risque</a>
+    <div class="side-note">Console protégée par authentification administrateur. Les secrets restent dans le gestionnaire de secrets du serveur.</div>
+  </aside>
+  <main>
+    <header><div><small>CONTROL PLANE / SETTINGS</small><h1>Administration</h1><p>Statistiques et configuration de HIDDEN CORE.</p></div><button id="logout" class="secondary">Déconnexion</button></header>
+    <section id="login" class="panel login">
+      <h2>Authentification administrateur</h2><p>Saisissez le jeton administrateur configuré côté serveur (HC_ADMIN_TOKEN).</p>
+      <label for="token">Jeton d'administration</label><input id="token" type="password" autocomplete="current-password" placeholder="Bearer token">
+      <button id="login-button">Se connecter</button><p id="login-error" class="error" role="status"></p>
+    </section>
+    <div id="console" hidden>
+      <div id="notice" class="notice" role="status">Configuration chargée.</div>
+      <section id="stats" class="section">
+        <div class="section-head"><div><small>MONITORING</small><h2>Statistiques globales</h2></div><button id="refresh" class="secondary">Actualiser</button></div>
+        <div class="cards">
+          <article class="metric"><span>Événements</span><b id="events">—</b></article>
+          <article class="metric"><span>Décisions refusées</span><b id="denied">—</b></article>
+          <article class="metric"><span>Risques élevés / critiques</span><b id="risks">—</b></article>
+          <article class="metric"><span>Tokens consommés</span><b id="tokens">—</b></article>
+          <article class="metric"><span>Coût remonté (USD)</span><b id="cost">—</b></article>
+          <article class="metric"><span>Alertes enregistrées</span><b id="alerts">—</b></article>
+        </div>
+        <div class="panel status-grid" id="services"></div>
+      </section>
+      <form id="settings-form">
+        <section id="model" class="section panel">
+          <small>AI RUNTIME</small><h2>Fournisseur et modèle IA</h2>
+          <p>OpenRouter est le fournisseur par défaut. Utilisez openrouter/free pour router automatiquement vers un modèle gratuit.</p>
+          <div class="fields">
+            <label>Fournisseur<select id="provider"><option value="openrouter">OpenRouter (gratuit)</option><option value="openai">OpenAI</option><option value="azure_openai">Azure OpenAI</option><option value="anthropic">Anthropic</option><option value="custom">Compatible / personnalisé</option></select></label>
+            <label>Identifiant du modèle<input id="model-id" maxlength="160" required placeholder="openrouter/free"></label>
+            <label class="wide">URL de base HTTPS (facultatif)<input id="base-url" type="url" placeholder="https://api.example.com/v1"></label>
+            <label class="wide">Référence du secret API<input id="api-key-ref" placeholder="env:OPENROUTER_API_KEY"><small>Seule la référence est stockée. La valeur du secret n'est jamais affichée ni envoyée depuis le navigateur.</small></label><div class="wide"><button type="button" id="test-openrouter" class="secondary">Tester la clé OpenRouter</button> <span id="openrouter-status" role="status"></span></div>
+          </div>
+        </section>
+        <section id="freepool" class="section panel">
+          <small>HC-FREEPOOL / MODEL DISCOVERY</small><h2>Catalogue des modèles gratuits</h2>
+          <p>Actualisation automatique toutes les 30 minutes depuis le catalogue public OpenRouter. Aucun secret tiers n'est extrait ou recherché.</p>
+          <div class="section-head"><span id="freepool-status">Chargement du catalogue…</span><button type="button" id="freepool-refresh" class="secondary">Actualiser maintenant</button></div>
+          <div id="freepool-models" class="status-grid"></div>
+        </section>
+
+        <section id="shield" class="section panel">
+          <small>APPLICATION PROTECTION / SHIELDHIDDENCORE</small><h2>Protection des accès et des agents</h2>
+          <p>Filtrage des requêtes suspectes, authentification individuelle des agents, limitation de débit et durcissement des en-têtes HTTP et cookies.</p>
+          <div class="cards">
+            <article class="metric"><span>État du bouclier</span><b id="shield-active">—</b></article>
+            <article class="metric"><span>Agents provisionnés</span><b id="shield-agents">—</b></article>
+            <article class="metric"><span>Limite par identité</span><b id="shield-rate">—</b></article>
+          </div>
+          <p id="shield-checks" class="footnote">État de protection disponible après authentification.</p>
+          <p class="footnote">Les identifiants d agents sont configurés côté serveur dans HC_AGENT_TOKENS. Aucun token, cookie, prompt ou contenu métier n est affiché ni inspecté.</p>
+        </section>
+        <section id="database" class="section panel">
+          <small>PERSISTENCE</small><h2>Base de données</h2>
+          <p>Configure le moteur et la référence du secret de connexion. La chaîne de connexion réelle reste côté serveur.</p>
+          <div class="fields">
+            <label>Moteur<select id="db-engine"><option value="postgresql">PostgreSQL</option><option value="sqlserver">SQL Server</option><option value="mysql">MySQL</option><option value="sqlite">SQLite</option></select></label>
+            <label>Taille du pool<input id="db-pool" type="number" min="1" max="100" required></label>
+            <label class="wide">Référence du secret de connexion<input id="db-secret-ref" placeholder="env:HC_DATABASE_URL ou secret://database/primary"><small>Ce paramètre décrit la cible. Le branchement effectif au moteur de stockage nécessite l'adaptateur correspondant et un redémarrage.</small></label>
+          </div>
+        </section>
+        <section id="cache" class="section panel">
+          <small>PERFORMANCE</small><h2>Cache partagé</h2><p>Le choix mémoire / Redis est appliqué immédiatement. Pour Redis, le secret doit être référencé via env:VARIABLE et la connexion est vérifiée avant validation.</p>
+          <div class="fields">
+            <label>Backend<select id="cache-backend"><option value="memory">Mémoire locale</option><option value="redis">Redis</option></select></label>
+            <label>Référence du secret Redis<input id="redis-secret-ref" placeholder="env:HC_REDIS_URL ou secret://redis/primary"></label>
+          </div>
+        </section>
+        <section id="risk" class="section panel">
+          <small>POLICY / HC-RISK</small><h2>Seuils de risque</h2>
+          <p>Les seuils sont appliqués immédiatement au moteur HC-RISK après enregistrement et restaurés au démarrage.</p>
+          <div class="fields thirds">
+            <label>Seuil medium<input id="risk-medium" type="number" min="1" max="99"></label>
+            <label>Seuil high<input id="risk-high" type="number" min="2" max="100"></label>
+            <label>Seuil critical<input id="risk-critical" type="number" min="3" max="100"></label>
+          </div>
+        </section>
+        <div class="actions"><span id="save-status" role="status"></span><button type="submit" id="save">Enregistrer la configuration</button></div>
+      </form>
+      <p class="footnote">Les paramètres sont enregistrés dans le fichier de configuration local avec des permissions restrictives. Les seuils HC-RISK et le cache sont appliqués au runtime. Le fournisseur IA et le moteur de base de données restent déclaratifs tant que leurs adaptateurs d'exécution et de persistance ne sont pas installés.</p>
+    </div>
+  </main>
+</div>
+<script src="/assets/admin.js"></script>
+</body></html>

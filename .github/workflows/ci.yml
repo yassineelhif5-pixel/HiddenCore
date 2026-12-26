@@ -2,14 +2,21 @@ name: CI
 
 on:
   push:
+    branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
+    name: Python ${{ matrix.python-version }} · lint and tests
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
     defaults:
       run:
         working-directory: backend
@@ -17,7 +24,45 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: pip install -e '.[dev]'
-      - run: ruff check src tests
-      - run: pytest -q
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install package and optional integrations
+        run: python -m pip install --upgrade pip && pip install -e '.[dev,redis,mcp]'
+      - name: Import optional modules
+        run: python -c "import hidden_core.mcp_server; from hidden_core.cache import RedisCache"
+      - name: Lint
+        run: ruff check src tests
+      - name: Test all modules and APIs
+        run: pytest -q
+
+  container:
+    name: Container build and Compose validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate environment template
+        run: |
+          python -c 'from pathlib import Path; keys=[line.split("=",1)[0] for line in Path(".env.example").read_text().splitlines() if line and not line.lstrip().startswith("#") and "=" in line]; assert len(keys)==len(set(keys)), "duplicate environment keys in .env.example"'
+      - name: Validate Compose configuration
+        env:
+          HC_PUBLIC_HOST: hidden-core.example.test
+          HC_ACCESS_USER: ci
+          HC_ACCESS_PASSWORD_HASH: '$2a$14$ci-placeholder-not-a-real-password-hash'
+        run: docker compose config --quiet
+      - name: Validate Caddyfile syntax
+        env:
+          HC_PUBLIC_HOST: hidden-core.example.test
+          HC_ACCESS_USER: ci
+          HC_ACCESS_PASSWORD_HASH: '$2a$14$ci-placeholder-not-a-real-password-hash'
+        run: |
+          docker run --rm \
+            -e HC_PUBLIC_HOST -e HC_ACCESS_USER -e HC_ACCESS_PASSWORD_HASH \
+            -v "$PWD/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.10-alpine caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --pretty
+      - name: Check dashboard JavaScript syntax
+        run: |
+          node --check backend/src/hidden_core/static/assets/app.js
+          node --check backend/src/hidden_core/static/assets/admin.js
+      - name: Build API image
+        run: docker build -t hidden-core:ci ./backend

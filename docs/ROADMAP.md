@@ -1,32 +1,99 @@
-# Roadmap
+# HIDDEN CORE — Product roadmap and remaining work
 
-## 0.1 Foundation
-- [x] FastAPI service skeleton
-- [x] Deterministic allow/deny policy evaluation
-- [x] Default-deny behavior
-- [x] In-memory hash-chain audit demonstration
-- [x] Unit tests and Docker packaging
+Status reflects the code in this repository, not a production deployment or security certification.
 
-## 0.2 HC-GUARD
-- [ ] Versioned policy schema and administration
-- [ ] Authenticated workload identities (OIDC)
-- [ ] Decision API with request IDs and expiry
-- [ ] Enforcement adapter and rate limiting
+## 0.1 — Core policy foundation
 
-## 0.3 HC-TRACE
-- [ ] Durable append-only audit backend
-- [ ] External signing key and rotation
-- [ ] Structured security events, retention, and alert hooks
+- [x] FastAPI service skeleton and container packaging.
+- [x] Deterministic policy evaluation with default-deny for unmatched operations.
+- [x] Initial hash-chain audit demonstration.
+- [x] Unit and API tests.
 
-## 0.4 HC-AI / HC-SHIELD
-- [ ] Agent tool-call policy adapter
-- [ ] RAG retrieval authorization propagation
-- [ ] Document classification, export controls, redaction
+## 0.2 — HC-TRACE and Security Control Center
 
-## 0.5 HC-INTEGRITY / HC-RECOVERY
-- [ ] Signed artifact manifest verification
-- [ ] Configuration drift detection
-- [ ] Checkpoint metadata and recovery orchestration
-- [ ] Compensating actions for non-transactional workflows
+- [x] Browser dashboard and synthetic demo mode.
+- [x] Runtime event ingestion and aggregate token/cost counters.
+- [x] Potential policy-bypass correlation from decision and enforcement metadata.
+- [x] Bounded in-process telemetry and risk histories.
+- [x] Bounded in-memory audit chain with retained verification anchor.
+- [ ] Durable event, risk and audit storage with retention policy.
+- [ ] Tenant, agent and model-level usage breakdowns.
+- [ ] Signed audit checkpoints and immutable/WORM export.
 
-Every stage requires threat-model review, negative authorization tests, dependency review, and documented limitations.
+## 0.3 — HC-RISK and HC-GUARD
+
+- [x] Explainable deterministic risk scoring (0–100).
+- [x] Sensitivity, privilege, action, external destination and irreversibility factors.
+- [x] Risk history and summary APIs.
+- [x] Default-deny policy evaluation.
+- [ ] Calibrate weights and thresholds against representative workload baselines.
+- [ ] Versioned policy schema, policy administration and tenant-specific scopes.
+- [ ] Trusted adapter attestations for every risk input.
+- [ ] Human approval workflow and production PEP enforcement for high/critical operations.
+
+## 0.4 — ShieldHiddenCore and API perimeter
+
+- [x] HTTPS Caddy gateway configuration and operator-supplied trusted certificate support.
+- [x] Separate gateway, API and administrator bearer credentials.
+- [x] Per-agent credential allowlist and quarantine.
+- [x] Request method, header, path and declared content-length checks.
+- [x] Bounded in-process rate-limit identity state.
+- [x] Security response headers and private static-asset browser caching.
+- [ ] OIDC/MFA, per-user RBAC and tenant isolation.
+- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
+- [ ] Ed25519 signed request envelopes, nonce/replay protection and independent HC-TRIAD verifier.
+- [ ] Distributed rate limiting and gateway/WAF integration.
+- [ ] Browser session cookies, CSRF protections and per-user audit attribution.
+
+## 0.5 — Integrations and operational modules
+
+- [x] HC-SHARED-CACHE: bounded memory cache and optional Redis backend.
+- [x] HC-ALERT: deduplicated alert journal, HTTPS webhook bridge and SMTP delivery.
+- [x] HC-DATA: allowlisted technical metadata registration and ingestion.
+- [x] HC-OPTIMIZER: cost/quality/latency/region recommendation engine.
+- [x] HC-MCP: optional stdio tools for risk, telemetry, recommendations and alerts.
+- [ ] Durable alert outbox, retries, dead-letter queue and background delivery worker.
+- [ ] Real read-only source connectors and per-source workload identity.
+- [ ] Durable Redis/TLS and managed secret-store integration.
+- [ ] Full integration tests against controlled provider and database test environments.
+
+## 0.6 — HC-RESILIENCE and HC-FREEPOOL
+
+- [x] Rolling error/retry/queue analysis and median/MAD latency outlier detection.
+- [x] EWMA latency trend and confidence floor.
+- [x] CLOSED/OPEN/HALF-OPEN circuit breaker with recovery hysteresis.
+- [x] Bounded per-entity resilience state.
+- [x] Public OpenRouter free-model catalogue discovery every 30 minutes.
+- [ ] Shared distributed resilience state and leader election for multi-worker refresh.
+- [ ] Provider-specific live inference probes, quota and availability checks.
+- [ ] Implement provider adapters and a real failover orchestrator.
+- [ ] Enforce switch/hold decisions at a trusted PEP; add rollback and canary controls.
+
+## 0.7 — Agent skills
+
+- [x] `/ghost` read-only simulation skill.
+- [x] `/switch` policy-aware failover preflight skill.
+- [ ] Integrate skills with live policy, risk and resilience APIs.
+- [ ] Add end-to-end agent-host tests and supported host installation guidance.
+
+## 0.8 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD
+
+- [x] Architecture and protocol design documentation.
+- [ ] Signed artifact manifest verification.
+- [ ] Configuration drift detection.
+- [ ] Durable checkpoints and recovery orchestration.
+- [ ] Compensating actions for non-transactional workflows.
+- [ ] Implement and independently test the three-identity cryptographic protocol.
+
+## Production-readiness gate
+
+Do not call the product production-ready until all of the following are completed and independently verified:
+
+1. OIDC/MFA, workload identity, tenant isolation and least-privilege authorization.
+2. A real PEP at every protected action and outbound AI-provider data-egress boundary.
+3. Durable, tamper-evident audit storage and distributed coordination.
+4. Implemented provider/database adapters, health probes and tested failover.
+5. Threat modelling, penetration testing, abuse/rate-limit testing and incident-response runbooks.
+6. Certificate/secret lifecycle, backup/restore, monitoring, SLOs and disaster-recovery tests.
+
+CI success proves only that the configured automated checks passed for the tested commit. It is not a security certification or production-readiness approval.
