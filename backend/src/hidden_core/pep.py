@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
+_KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
@@ -121,8 +123,12 @@ def sign_decision(
             raise ValueError("HMAC decision signing key is required")
         signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     elif algorithm == "ed25519":
-        if not ed25519_private_key or not key_id:
-            raise ValueError("Ed25519 decision signing requires a private key and key ID")
+        if (
+            not ed25519_private_key
+            or not key_id
+            or not _KEY_ID_PATTERN.fullmatch(key_id)
+        ):
+            raise ValueError("Ed25519 decision signing requires a valid key ID and private key")
         private_key = Ed25519PrivateKey.from_private_bytes(_decode_key(ed25519_private_key, 32))
         signature = "ed25519=" + base64.urlsafe_b64encode(private_key.sign(raw)).decode().rstrip("=")
     else:
