@@ -96,7 +96,7 @@ pip install '.[mcp]'
 hidden-core-mcp
 ```
 
-Configure the host to launch `hidden-core-mcp` as a stdio MCP server using the backend virtual environment's executable. The server exposes `ghost_simulate` and `switch_preflight` alongside risk, telemetry, optimizer and alert tools. The MCP tools share the same policy/risk/resilience runtime primitives and the same no-side-effect guarantees.
+Configure the host to launch `hidden-core-mcp` as a stdio MCP server using the backend virtual environment's executable. The server exposes `ghost_simulate` and `switch_preflight` alongside risk, telemetry, optimizer and alert tools. The MCP stdio process has its own in-process policy and resilience instances; it does not automatically share the API process's in-memory policies, admin settings or live health history. Use the authenticated REST endpoints when decisions must reflect the running API's live state. Both MCP tools retain the same no-side-effect guarantees.
 
 ## Operational and security boundaries
 
