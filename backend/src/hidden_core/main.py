@@ -301,7 +301,7 @@ def authorize_protected_operation(
             )
         else:
             raise HTTPException(status_code=400, detail="unsupported_workload_signature_algorithm")
-    except RuntimeError as exc:
+    except (RuntimeError, TypeError) as exc:
         raise HTTPException(
             status_code=503, detail="Workload identity registry is misconfigured"
         ) from exc
