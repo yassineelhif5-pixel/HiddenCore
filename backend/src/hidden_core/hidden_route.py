@@ -37,8 +37,9 @@ class RouteRule(BaseModel):
     enabled: bool = True
     priority: int = Field(default=100, ge=1, le=10000)
     trigger: RouteTrigger
+    route_action: RouteAction = "verify_with_hidden_core"
     agent_id: str | None = Field(default=None, max_length=200)
-    action: str | None = Field(default=None, max_length=200)
+    operation: str | None = Field(default=None, max_length=200)
     resource_prefix: str | None = Field(default=None, max_length=300)
     min_status_code: int = Field(default=400, ge=400, le=599)
     min_latency_ms: int = Field(default=1500, ge=1, le=600000)
@@ -51,9 +52,9 @@ class RouteRule(BaseModel):
 
     @model_validator(mode="after")
     def validate_action_parameters(self):
-        if self.trigger == "language_mismatch" and self.action == "translate_communication" and not self.target_language:
+        if self.trigger == "language_mismatch" and self.route_action == "translate_communication" and not self.target_language:
             raise ValueError("A target_language is required for translation rules")
-        if self.action == "fallback_model" and not self.target_model_id:
+        if self.route_action == "fallback_model" and not self.target_model_id:
             raise ValueError("A target_model_id is required for fallback_model rules")
         return self
 
@@ -159,7 +160,7 @@ class HiddenRouteEngine:
             return False
         if rule.agent_id and rule.agent_id != signal.subject:
             return False
-        if rule.action and rule.action != signal.action:
+        if rule.operation and rule.operation != signal.action:
             return False
         if rule.resource_prefix and not signal.resource.startswith(rule.resource_prefix):
             return False
@@ -202,7 +203,7 @@ class HiddenRouteEngine:
 
         anomaly = signal.event_type != "normal"
         selected_action = (
-            matched.action if matched else
+            matched.route_action if matched else
             "verify_with_hidden_core" if anomaly else
             "verify_with_hidden_core"
         )
@@ -232,7 +233,7 @@ class HiddenRouteEngine:
         elif signal.risk_score is not None and signal.risk is None and signal.risk_score >= 50:
             selected_action = "hold_for_review"
             enforcement = EnforcementResult("hold", "Trusted risk score requires an approval assessment", matched.rule_id if matched else None, False)
-        elif matched and matched.action == "block":
+        elif matched and matched.route_action == "block":
             enforcement = EnforcementResult("deny", "Blocked by user-defined route rule", matched.rule_id, False)
             selected_action = "block"
         elif matched and matched.action == "hold_for_review":
@@ -257,7 +258,7 @@ class HiddenRouteEngine:
         elif matched and matched.action == "normalize_contract":
             execution_blockers.append("schema_adapter_not_implemented")
             adjustments.append("Validate and normalize the API contract before retrying; do not rewrite business payloads.")
-        elif matched and matched.action == "translate_communication":
+        elif matched and matched.route_action == "translate_communication":
             target = matched.target_language or signal.target_language
             if not target:
                 selected_action = "hold_for_review"
