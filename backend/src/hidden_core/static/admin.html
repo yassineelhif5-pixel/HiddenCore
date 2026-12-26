@@ -18,6 +18,7 @@
     <a href="#database" class="nav">Base de données</a>
     <a href="#cache" class="nav">Cache</a>
     <a href="#risk" class="nav">Paramètres de risque</a>
+    <a href="#routes" class="nav">HIDDEN ROUTE</a>
     <div class="side-note">Console protégée par authentification administrateur. Les secrets restent dans le gestionnaire de secrets du serveur.</div>
   </aside>
   <main>
@@ -94,6 +95,32 @@
             <label>Seuil high<input id="risk-high" type="number" min="2" max="100"></label>
             <label>Seuil critical<input id="risk-critical" type="number" min="3" max="100"></label>
           </div>
+        </section>
+        <section id="routes" class="section panel">
+          <small>HC-ROUTE / INTELLIGENT CONTROL PLANE</small>
+          <h2>Règles de routage et d'adaptation</h2>
+          <p>Créez des règles pour détecter les erreurs API, la latence, le risque, les échecs de vérification, les agents dégradés ou les incompatibilités de langue. HIDDEN ROUTE évalue ensuite la policy et le risque avant de proposer une action. Les règles ne contournent jamais un refus PEP.</p>
+          <div class="fields">
+            <label>Nom de la règle<input id="route-name" maxlength="120" placeholder="API en erreur — contrôle renforcé"></label>
+            <label>Priorité (1 = la plus haute)<input id="route-priority" type="number" min="1" max="10000" value="100"></label>
+            <label>Déclencheur<select id="route-trigger">
+              <option value="api_error">Erreur API</option><option value="latency">Latence excessive</option><option value="risk">Score de risque</option><option value="content_verification">Échec de vérification de contenu</option><option value="agent_health">Agent dégradé / indisponible</option><option value="language_mismatch">Incompatibilité de langue</option><option value="manual">Déclenchement manuel</option><option value="any">Tous les événements</option>
+            </select></label>
+            <label>Action proposée<select id="route-action">
+              <option value="verify_with_hidden_core">Vérifier via HIDDEN CORE</option><option value="hold_for_review">Mettre en attente / validation humaine</option><option value="block">Bloquer l'action</option><option value="retry_safe">Proposer une relance idempotente</option><option value="fallback_model">Proposer un modèle de secours</option><option value="quarantine_agent">Proposer la mise en quarantaine de l'agent</option><option value="normalize_contract">Vérifier / normaliser le contrat API</option><option value="translate_communication">Adapter la langue de communication IA</option>
+            </select></label>
+            <label>Agent ciblé (facultatif)<input id="route-agent" placeholder="agent:finance ou vide pour tous"></label>
+            <label>Action API ciblée (facultatif)<input id="route-operation" placeholder="document.export"></label>
+            <label>Préfixe de ressource (facultatif)<input id="route-resource" placeholder="api:billing/"></label>
+            <label>Seuil API / latence / risque<input id="route-threshold" type="number" min="1" value="400"><small>HTTP ≥ 400, latence en ms ou score de risque selon le déclencheur.</small></label>
+            <label>Modèle de secours (si applicable)<input id="route-model" placeholder="provider/model-id"></label>
+            <label>Langue cible (si applicable)<input id="route-language" maxlength="20" placeholder="fr, en, de…"></label>
+          </div>
+          <div class="actions"><span id="route-status" role="status"></span><button type="button" id="route-add">Ajouter la règle</button></div>
+          <h3>Règles configurées</h3>
+          <div id="route-rules-list" class="route-rules-list"><span>Chargement…</span></div>
+          <div class="actions"><span id="route-save-status" role="status"></span><button type="button" class="secondary" id="route-save">Enregistrer les règles</button></div>
+          <p class="footnote">HIDDEN ROUTE fournit actuellement des plans sans effet de bord : pas de relance, bascule de modèle, quarantaine ou traduction réelle. Les adaptateurs d'exécution et le PEP aval restent obligatoires. Les messages et contenus métier ne sont pas inspectés par ce moteur de routage basé sur les métadonnées.</p>
         </section>
         <div class="actions"><span id="save-status" role="status"></span><button type="submit" id="save">Enregistrer la configuration</button></div>
       </form>
