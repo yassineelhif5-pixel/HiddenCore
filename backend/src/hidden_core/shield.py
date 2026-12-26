@@ -28,6 +28,40 @@ SCANNER_PATHS = (
 SAFE_METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}
 
 
+def _normalize_certificate_fingerprint(value: str) -> str:
+    normalized = value.replace(":", "").replace(" ", "").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", normalized):
+        raise ValueError("Client certificate fingerprint must be a SHA-256 hex digest")
+    return normalized
+
+
+def _mtls_agent_certificates() -> dict[str, set[str]]:
+    raw = os.getenv("HC_MTLS_AGENT_CERTS", "").strip()
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("HC_MTLS_AGENT_CERTS must be a JSON object") from exc
+    if not isinstance(value, dict):
+        raise RuntimeError("HC_MTLS_AGENT_CERTS must map agent IDs to fingerprint arrays")
+    result: dict[str, set[str]] = {}
+    for agent_id, fingerprints in value.items():
+        if (
+            not isinstance(agent_id, str)
+            or not agent_id
+            or not isinstance(fingerprints, list)
+            or not fingerprints
+            or any(not isinstance(item, str) for item in fingerprints)
+        ):
+            raise RuntimeError("HC_MTLS_AGENT_CERTS contains an invalid agent or fingerprint list")
+        try:
+            result[agent_id] = {_normalize_certificate_fingerprint(item) for item in fingerprints}
+        except ValueError as exc:
+            raise RuntimeError("HC_MTLS_AGENT_CERTS contains an invalid SHA-256 fingerprint") from exc
+    return result
+
+
 def _agent_credentials() -> dict[str, str]:
     raw = os.getenv("HC_AGENT_TOKENS", "").strip()
     if not raw:
@@ -78,17 +112,31 @@ class ShieldHiddenCore:
         return any(decoded.startswith(prefix) for prefix in SCANNER_PATHS)
 
     @staticmethod
-    def validate_agent(agent_id: str, authorization: str) -> bool:
+    def validate_agent(
+        agent_id: str,
+        authorization: str,
+        client_cert_fingerprint: str | None = None,
+    ) -> bool:
         credentials = _agent_credentials()
         blocked = {item.strip() for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",") if item.strip()}
         if agent_id in blocked:
             return False
         expected = credentials.get(agent_id)
-        if not expected:
+        if not expected or not authorization.startswith("Bearer "):
             return False
-        return authorization.startswith("Bearer ") and hmac.compare_digest(
-            authorization[7:], expected
-        )
+        if not hmac.compare_digest(authorization[7:], expected):
+            return False
+        mtls_required = os.getenv("HC_MTLS_REQUIRED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        if not mtls_required:
+            return True
+        if not client_cert_fingerprint:
+            return False
+        try:
+            fingerprint = _normalize_certificate_fingerprint(client_cert_fingerprint)
+        except ValueError:
+            return False
+        trusted = _mtls_agent_certificates().get(agent_id, set())
+        return any(hmac.compare_digest(fingerprint, item) for item in trusted)
 
 
 class ShieldMiddleware(BaseHTTPMiddleware):
@@ -124,7 +172,18 @@ class ShieldMiddleware(BaseHTTPMiddleware):
         if agent_id:
             if len(agent_id) > 128 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]*", agent_id):
                 return JSONResponse(status_code=400, content={"detail": "Invalid agent identity"})
-            if not self.shield.validate_agent(agent_id, request.headers.get("authorization", "")):
+            try:
+                authorized = self.shield.validate_agent(
+                    agent_id,
+                    request.headers.get("authorization", ""),
+                    request.headers.get("x-hc-client-cert-fingerprint"),
+                )
+            except RuntimeError:
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "Workload certificate registry is misconfigured"},
+                )
+            if not authorized:
                 return JSONResponse(status_code=403, content={"detail": "Agent is not authorized"})
 
         # Do not key buckets by arbitrary bearer values: attackers could force unbounded state.
