@@ -1,3 +1,7 @@
+# Implementation status
+
+This document describes the intended deployment and security architecture. It is **not a statement that all controls are implemented**. The current prototype implements a Caddy HTTPS/Basic Auth gateway and shared bearer-token checks, but does not yet implement mTLS workload identity, Ed25519 signed envelopes, HC-TRIAD verification, durable replay protection, OIDC/MFA, tenant isolation or production PEP enforcement. See [SECURITY.md](../SECURITY.md) and [ROADMAP.md](ROADMAP.md) for the current readiness gap.
+
 # HIDDEN CORE Deployment and API Exposure Model
 
 ## Design objective
