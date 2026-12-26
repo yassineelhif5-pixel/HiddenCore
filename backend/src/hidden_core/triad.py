@@ -7,7 +7,6 @@ deployment through a trusted secret/key-management channel.
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 import re
 import time
