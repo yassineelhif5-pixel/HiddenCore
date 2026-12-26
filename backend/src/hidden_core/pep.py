@@ -217,6 +217,10 @@ class PermitVerifier:
         if not valid_signature:
             return EnforcementResult("deny", "permit_signature_invalid", decision.policy_id, False)
         if require_triad_attestation:
+            if decision.signature_algorithm != "ed25519":
+                return EnforcementResult(
+                    "deny", "triad_requires_ed25519_permit", decision.policy_id, False
+                )
             if (
                 triad_attestation is None
                 or not triad_verifier_public_key
