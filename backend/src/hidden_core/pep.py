@@ -211,14 +211,21 @@ class PermitVerifier:
             expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
             valid_signature = hmac.compare_digest(expected, decision.signature)
         elif decision.signature_algorithm == "ed25519":
-            if not ed25519_public_key or not decision.key_id:
+            if not decision.key_id or (not ed25519_public_key and triad_trust_registry is None):
                 return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
             try:
-                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(ed25519_public_key, 32))
+                trusted_pdp_key = (
+                    triad_trust_registry.resolve(
+                        "pdp", "pdp", decision.key_id, now=now
+                    )
+                    if triad_trust_registry
+                    else ed25519_public_key
+                )
+                public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_pdp_key, 32))
                 signature_bytes = _decode_key(decision.signature.removeprefix("ed25519="), 64)
                 public_key.verify(signature_bytes, raw)
                 valid_signature = True
-            except (ValueError, InvalidSignature):
+            except (ValueError, InvalidSignature, TriadVerificationError):
                 valid_signature = False
         else:
             return EnforcementResult("deny", "permit_signature_algorithm_unsupported", decision.policy_id, False)
