@@ -57,11 +57,7 @@ shield_core = ShieldHiddenCore()
 pep_engine = PolicyEnforcementPoint(policy_engine, risk_engine)
 
 
-class PEPAuthorizationRequest(BaseModel):
-    subject: str = Field(min_length=1, max_length=200)
-    action: str = Field(min_length=1, max_length=200)
-    resource: str = Field(min_length=1, max_length=500)
-    context: dict[str, str | int | float | bool | None] = Field(default_factory=dict, max_length=7)
+class PEPAuthorizationRequest(EvaluationRequest):
     risk: RiskAssessmentRequest | None = None
 
 
