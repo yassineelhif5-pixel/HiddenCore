@@ -75,6 +75,7 @@ Telemetry and risk history are currently process-local and lost on restart. All 
 | HC-WORKLOAD / HC-PEP | HMAC and Ed25519 workload signatures, shared replay store, HMAC/Ed25519 decision permits and executable PEP primitives | Initial implementation |
 | HC-TRIAD | A/B Ed25519 proof verification, optional approval binding, chain/policy checks and C-signed attestations | Initial cryptographic library |
 | HC-RESILIENCE | Runtime degradation and circuit-breaker recommendations | Prototype |
+| HC-ROUTE | User-defined anomaly routing, PEP verification and language-adaptation planning | Initial implementation |
 | HC-ALERT / HC-DATA | Alert delivery and technical metadata registry | Prototype |
 | HC-OPTIMIZER / HC-FREEPOOL | Cost recommendations and public free-model discovery | Prototype |
 | HC-MCP | Optional stdio tools for trusted agent hosts | Prototype |
@@ -204,6 +205,21 @@ The `POST /v1/pep/authorize` endpoint accepts provisioned agent requests with an
 For local integrations, use `PolicyEnforcementPoint.execute()` to ensure the protected callback is never invoked for DENY or HOLD. High-impact actions (delete, purge, export, permission, credential, secret, publish, share) are held when risk metadata is missing. For remote integrations, validate the signed response with `PermitVerifier.execute()` immediately before the protected side effect. Do not treat the authorization endpoint alone as enforcement: every protected operation must pass through a PEP at its execution boundary.
 
 Ed25519 workload request verification is an initial asymmetric-signature layer, not mTLS or full certificate-bound identity. The current endpoint still requires a per-agent bearer credential, PEP decisions support HMAC-SHA256 by default and opt-in Ed25519 signing; downstream verification binds the signed Key ID to a trusted public-key registry. Replay and permit consumption use a shared atomic store when `HC_REDIS_URL` is configured; Redis `SET NX EX` provides one-time consumption across workers and replicas. Configure the same TLS-protected Redis endpoint on every replica. If Redis is unavailable, authentication and permit verification fail closed. Without `HC_REDIS_URL`, the in-memory fallback is process-local and not safe for multi-worker/multi-replica deployments. See [P0 workload identity and PEP](docs/P0_WORKLOAD_IDENTITY_PEP.md).
+
+## HIDDEN ROUTE — Intelligent routing and adaptation
+
+HIDDEN ROUTE is the rule-driven routing layer for API calls, agents and AI-to-AI communication. Administrators define prioritized rules in the graphical console at `/admin#routes`. Signals include API errors, latency, risk score, failed content verification, degraded agent health and language mismatch.
+
+- `GET /v1/admin/route-rules` and `PUT /v1/admin/route-rules` — administrator-only rule management.
+- `POST /v1/route/evaluate` — authenticated workload route evaluation. The subject must match `X-HC-Agent-ID`.
+- Rules can request HIDDEN CORE verification, hold for human review, block, propose a safe idempotent retry, recommend a fallback model, propose agent quarantine, normalize an API contract or request language adaptation.
+- PEP DENY/HOLD always takes precedence. A user rule cannot grant access or bypass a signed downstream permit.
+- Rules are persisted atomically in `HC_ROUTE_RULES_PATH`; Docker Compose mounts this under the persistent settings volume.
+- Every response is a plan only: no API retry, provider switch, agent quarantine, schema rewrite or protected action is executed by HIDDEN ROUTE.
+
+Language mismatch detection returns source/target language and a translation/adaptation plan. **Actual message translation is not yet implemented** because no translation/provider adapter is registered. HIDDEN ROUTE does not inspect prompts, documents or business payloads; a future translation adapter must be explicitly configured with data-egress controls and schema/glossary validation.
+
+See [HIDDEN ROUTE design and API guide](docs/HIDDEN_ROUTE.md).
 
 ## Agent skills: /ghost and /switch
 

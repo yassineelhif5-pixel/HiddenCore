@@ -35,6 +35,7 @@ services:
       HC_SMTP_FROM: ${HC_SMTP_FROM:-}
       HC_ALERT_EMAIL_TO: ${HC_ALERT_EMAIL_TO:-}
       HC_SETTINGS_PATH: /var/lib/hidden-core/settings.json
+      HC_ROUTE_RULES_PATH: /var/lib/hidden-core/route-rules.json
     expose:
       - "8000"
     volumes:

@@ -35,6 +35,7 @@ from hidden_core.skills_runtime import (
     preflight_switch,
     simulate_ghost,
 )
+from hidden_core.hidden_route import RouteRuleSet, RouteSignal, hidden_route_engine, route_rule_store
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -209,6 +210,24 @@ def admin_overview(authorization: str | None = Header(default=None)) -> dict[str
             "database_adapter": "not_implemented",
         },
     }
+
+
+@app.get("/v1/admin/route-rules")
+def get_route_rules(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    return route_rule_store.get().model_dump(mode="json")
+
+
+@app.put("/v1/admin/route-rules")
+def put_route_rules(
+    rules: RouteRuleSet,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    require_admin(authorization)
+    try:
+        return route_rule_store.replace(rules).model_dump(mode="json")
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Route rules could not be persisted") from exc
 
 
 @app.get("/v1/admin/settings")
@@ -390,6 +409,24 @@ def evaluate_policy(request: EvaluationRequest) -> EvaluationResult:
         )
     )
     return EvaluationResult(decision=decision, reason=reason, policy_id=policy_id)
+
+
+@app.post("/v1/route/evaluate")
+def evaluate_route(
+    signal: RouteSignal,
+    x_hc_agent_id: str = Header(),
+) -> dict[str, object]:
+    """Evaluate a technical routing signal and return a non-executing enforcement plan."""
+    if signal.subject != x_hc_agent_id:
+        raise HTTPException(status_code=403, detail="Route subject does not match authenticated agent")
+    result = hidden_route_engine.evaluate(signal, pep=pep_engine)
+    audit_chain.append(
+        subject=signal.subject,
+        action=f"route:{signal.action}",
+        resource=signal.resource,
+        decision=str(result["pep_decision"]),
+    )
+    return result
 
 
 @app.post("/v1/skills/ghost/simulate")

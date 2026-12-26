@@ -34,3 +34,63 @@ connect=async function(){await connectWithShield();if(!$("console").hidden){try{
 
 $("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadShield().catch(e=>{$("shield-checks").textContent=e.message;});},0);});
 if(token){loadShield().catch(e=>{$("shield-checks").textContent=e.message;});}
+
+
+let routeRules=[];
+const routeLabels={
+ api_error:"Erreur API",latency:"Latence",risk:"Risque",content_verification:"Vérification contenu",
+ agent_health:"Santé agent",language_mismatch:"Langue",manual:"Manuel",any:"Tous événements",
+ verify_with_hidden_core:"Vérifier via HIDDEN CORE",hold_for_review:"Validation humaine",block:"Bloquer",
+ retry_safe:"Relance idempotente",fallback_model:"Modèle de secours",quarantine_agent:"Quarantaine",
+ normalize_contract:"Normaliser le contrat",translate_communication:"Traduction IA"
+};
+function renderRouteRules(){
+ const root=$("route-rules-list");root.replaceChildren();
+ if(!routeRules.length){const empty=document.createElement("p");empty.textContent="Aucune règle configurée. HIDDEN ROUTE appliquera le contrôle PEP par défaut.";root.append(empty);return;}
+ for(const rule of routeRules){
+  const card=document.createElement("article");card.className="route-rule";
+  const title=document.createElement("b");title.textContent=rule.name+" · "+(routeLabels[rule.trigger]||rule.trigger);
+  const detail=document.createElement("p");detail.textContent="Priorité "+rule.priority+" · "+(routeLabels[rule.route_action]||rule.route_action)+" · "+(rule.agent_id||"Tous les agents")+" · "+(rule.operation||"");
+  const status=document.createElement("span");status.className="route-state";status.textContent=rule.enabled?"ACTIVE":"DÉSACTIVÉE";
+  const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Supprimer";
+  remove.addEventListener("click",()=>{routeRules=routeRules.filter(x=>x.rule_id!==rule.rule_id);renderRouteRules();$("route-save-status").textContent="Modifications non enregistrées.";});
+  const toggle=document.createElement("button");toggle.type="button";toggle.className="secondary";toggle.textContent=rule.enabled?"Désactiver":"Activer";
+  toggle.addEventListener("click",()=>{rule.enabled=!rule.enabled;renderRouteRules();$("route-save-status").textContent="Modifications non enregistrées.";});
+  card.append(title,status,detail,toggle,remove);root.append(card);
+ }
+}
+async function loadRouteRules(){
+ const data=await api("/v1/admin/route-rules");routeRules=data.rules||[];renderRouteRules();
+}
+$("route-add").addEventListener("click",()=>{
+ const trigger=$("route-trigger").value,action=$("route-action").value;
+ const targetModel=$("route-model").value.trim(),targetLanguage=$("route-language").value.trim();
+ if(! $("route-name").value.trim()){$("route-status").textContent="Le nom de la règle est obligatoire.";return;}
+ if(action==="fallback_model"&&!targetModel){$("route-status").textContent="Indiquez le modèle de secours.";return;}
+ if(action==="translate_communication"&&trigger==="language_mismatch"&&!targetLanguage){$("route-status").textContent="Indiquez la langue cible.";return;}
+ const threshold=Math.max(1,Number($("route-threshold").value)||400);
+ const rule={
+  rule_id:crypto.randomUUID(),name:$("route-name").value.trim(),enabled:true,
+  priority:Math.max(1,Math.min(10000,Number($("route-priority").value)||100)),
+  trigger,route_action:action,agent_id:$("route-agent").value.trim()||null,
+  operation:$("route-operation").value.trim()||null,
+  resource_prefix:$("route-resource").value.trim()||null,
+  min_status_code:Math.max(400,Math.min(599,threshold)),
+  min_latency_ms:threshold,min_risk_score:Math.min(100,threshold),
+  content_verification:"failed",agent_health:"degraded",max_failure_count:1,
+  target_model_id:targetModel||null,target_language:targetLanguage||null
+ };
+ renderRouteRules();$("route-status").textContent="Règle ajoutée localement. Enregistrez pour l'appliquer.";
+ $("route-name").value="";
+});
+$("route-save").addEventListener("click",async()=>{
+ $("route-save").disabled=true;$("route-save-status").textContent="Enregistrement…";
+ try{
+  const payload={version:1,rules:routeRules};
+  const result=await api("/v1/admin/route-rules",{method:"PUT",body:JSON.stringify(payload)});
+  routeRules=result.rules||[];renderRouteRules();$("route-save-status").textContent="Règles enregistrées.";
+  message("Les règles HIDDEN ROUTE sont persistées et actives.");
+ }catch(e){$("route-save-status").textContent=e.message;message(e.message,true);}
+ finally{$("route-save").disabled=false;}
+});
+$("login-button").addEventListener("click",()=>{setTimeout(()=>{if(!$("console").hidden)loadRouteRules().catch(e=>{$("route-status").textContent=e.message;});},0);});
