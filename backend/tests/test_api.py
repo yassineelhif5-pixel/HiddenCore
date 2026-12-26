@@ -66,3 +66,16 @@ def test_audit_chain_bounds_retention_and_verifies_anchor():
     assert events[0]["sequence"] == 51
     assert events[-1]["sequence"] == 150
     assert chain.verify()
+
+
+def test_policy_api_rejects_non_technical_context_fields():
+    response = client.post(
+        "/v1/policies/evaluate",
+        json={
+            "subject": "agent:finance",
+            "action": "document.read",
+            "resource": "document:invoice-123",
+            "context": {"prompt": "must not be ingested"},
+        },
+    )
+    assert response.status_code == 422
