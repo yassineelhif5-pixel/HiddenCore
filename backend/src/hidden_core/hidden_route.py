@@ -236,10 +236,10 @@ class HiddenRouteEngine:
         elif matched and matched.route_action == "block":
             enforcement = EnforcementResult("deny", "Blocked by user-defined route rule", matched.rule_id, False)
             selected_action = "block"
-        elif matched and matched.action == "hold_for_review":
+        elif matched and matched.route_action == "hold_for_review":
             enforcement = EnforcementResult("hold", "Held by user-defined route rule", matched.rule_id, False)
             selected_action = "hold_for_review"
-        elif matched and matched.action == "retry_safe":
+        elif matched and matched.route_action == "retry_safe":
             if not signal.idempotent or signal.failure_count >= matched.max_failure_count:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult(
@@ -249,13 +249,13 @@ class HiddenRouteEngine:
             else:
                 execution_blockers.append("retry_executor_not_implemented")
                 adjustments.append("Retry only through an idempotency-aware adapter after PEP verification.")
-        elif matched and matched.action == "fallback_model":
+        elif matched and matched.route_action == "fallback_model":
             execution_blockers.append("provider_failover_adapter_not_implemented")
             adjustments.append(f"Candidate fallback model: {matched.target_model_id}")
-        elif matched and matched.action == "quarantine_agent":
+        elif matched and matched.route_action == "quarantine_agent":
             execution_blockers.append("quarantine_control_adapter_not_implemented")
             adjustments.append("Operator review is required before changing the agent quarantine state.")
-        elif matched and matched.action == "normalize_contract":
+        elif matched and matched.route_action == "normalize_contract":
             execution_blockers.append("schema_adapter_not_implemented")
             adjustments.append("Validate and normalize the API contract before retrying; do not rewrite business payloads.")
         elif matched and matched.route_action == "translate_communication":
@@ -275,7 +275,7 @@ class HiddenRouteEngine:
             adjustments.append(
                 f"Language adaptation requested: {signal.source_language or 'unknown'} -> {target or 'unspecified'}."
             )
-        elif matched and matched.action == "verify_with_hidden_core":
+        elif matched and matched.route_action == "verify_with_hidden_core":
             adjustments.append("PEP verification completed for the exact subject/action/resource.")
         elif not matched and anomaly:
             adjustments.append("Apply PEP, risk and resilience checks before the operation continues.")
@@ -297,7 +297,7 @@ class HiddenRouteEngine:
             "risk_score": signal.risk_score,
             "translation": {
                 "required": selected_action == "translate_communication" or (
-                    matched is not None and matched.action == "translate_communication"
+                    matched is not None and matched.route_action == "translate_communication"
                 ),
                 "source_language": signal.source_language,
                 "target_language": (
