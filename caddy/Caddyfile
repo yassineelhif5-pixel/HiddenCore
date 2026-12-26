@@ -8,6 +8,11 @@
 
   encode zstd gzip
 
+  # Enforce the body cap at the gateway, including streamed/chunked requests.
+  request_body {
+    max_size 10MB
+  }
+
   # Protect every HTML page and API route before traffic reaches FastAPI.
   basic_auth {
     {$HC_ACCESS_USER} {$HC_ACCESS_PASSWORD_HASH}
