@@ -29,7 +29,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Calibrate weights and thresholds against representative workload baselines.
 - [ ] Versioned policy schema, policy administration and tenant-specific scopes.
 - [ ] Trusted adapter attestations for every risk input.
-- [ ] Human approval workflow and production PEP enforcement for high/critical operations.
+- [x] Initial PEP library: DENY/HOLD do not invoke protected callback; ALLOW invokes after evaluation.\n- [ ] Human approval workflow and production PEP integration at every protected resource and egress boundary.
 
 ## 0.4 — ShieldHiddenCore and API perimeter
 
@@ -40,8 +40,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Bounded in-process rate-limit identity state.
 - [x] Security response headers and private static-asset browser caching.
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
-- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
-- [ ] Ed25519 signed request envelopes, nonce/replay protection and independent HC-TRIAD verifier.
+- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (single process only).\n- [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.\n- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
+- [x] HMAC-signed request envelopes, timestamp validation and in-process nonce/replay protection.\n- [ ] Ed25519 signed request envelopes, distributed replay protection and independent HC-TRIAD verifier.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
