@@ -159,7 +159,7 @@ def test_switch_preflight_is_policy_aware_and_never_enables_live_execution(monke
         resilience_engine=_healthy_engine(),
     )
     checks = {item["name"]: item["passed"] for item in result["checks"]}
-    assert checks["policy"]
+    assert checks["policy_and_pep"]
     assert checks["risk"]
     assert checks["target_candidate"]
     assert checks["optimizer_preference"]
@@ -182,7 +182,7 @@ def test_switch_preflight_denies_without_explicit_policy():
     )
     assert result["recommendation"] == "deny"
     assert result["ready_for_execution"] is False
-    assert not next(item for item in result["checks"] if item["name"] == "policy")["passed"]
+    assert not next(item for item in result["checks"] if item["name"] == "policy_and_pep")["passed"]
 
 
 def test_switch_preflight_holds_when_risk_requires_approval(monkeypatch):
