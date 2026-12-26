@@ -138,12 +138,12 @@ class TriadKeyRegistry:
             item = dict(metadata)
             public_key = item.get("public_key")
             if not isinstance(public_key, str):
-                raise ValueError("Trust registry public_key must be a base64url string")
+                raise TypeError("Trust registry public_key must be a base64url string")
             _decode_key(public_key, 32)
             for field in ("not_before", "not_after", "revoked_at"):
                 value = item.get(field)
                 if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
-                    raise ValueError(f"Trust registry {field} must be an integer timestamp or null")
+                    raise TypeError(f"Trust registry {field} must be an integer timestamp or null")
             if (
                 item.get("not_before") is not None
                 and item.get("not_after") is not None
@@ -173,10 +173,10 @@ class TriadKeyRegistry:
                 raise ValueError("Trust registry contains an unsupported identity type")
             for identity_id, key_map in identities.items():
                 if not isinstance(key_map, dict) or not key_map:
-                    raise ValueError("Each trusted identity must contain at least one key")
+                    raise TypeError("Each trusted identity must contain at least one key")
                 for key_id, metadata in key_map.items():
                     if not isinstance(metadata, dict):
-                        raise ValueError("Trust registry key metadata must be an object")
+                        raise TypeError("Trust registry key metadata must be an object")
                     if set(metadata) - {"public_key", "not_before", "not_after", "revoked_at"}:
                         raise ValueError("Trust registry key metadata contains unknown fields")
                     entries[(identity_type, identity_id, key_id)] = metadata
