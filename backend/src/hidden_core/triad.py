@@ -160,7 +160,7 @@ class TriadKeyRegistry:
             raise ValueError("HC_TRIAD_TRUST_REGISTRY must be valid JSON") from exc
         if (
             not isinstance(document, dict)
-            or type(document.get("version")) is not int\n            or document.get("version") != 1
+            or isinstance(document.get("version"), bool)\n            or not isinstance(document.get("version"), int)\n            or document.get("version") != 1
             or not isinstance(document.get("keys"), dict)
             or set(document) != {"version", "keys"}
         ):
