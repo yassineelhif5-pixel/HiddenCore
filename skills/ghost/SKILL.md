@@ -5,7 +5,7 @@ description: Read-only simulation and preflight for HIDDEN CORE changes. Use whe
 
 # Ghost skill
 
-Perform read-only analysis. Simulate with synthetic technical metadata only. Never change files, configuration, credentials, routing or live state. Trace policy, risk, resilience and PEP boundaries. Return assumptions, predicted outcomes, tests and rollback plan. Label all results SIMULATED. Never inspect prompts, documents, RAG content or business payloads.
+Perform read-only analysis. Simulate with synthetic technical metadata only. Never change files, configuration, credentials, routing or live state. Trace policy, risk, resilience and PEP boundaries. Return assumptions, predicted outcomes, tests and rollback plan. Label all results SIMULATED. Never inspect prompts, documents, RAG content or business payloads. The runtime accepts only an allowlist of scalar technical context fields; reject unknown keys and nested values.
 
 ## Runtime integration
 
