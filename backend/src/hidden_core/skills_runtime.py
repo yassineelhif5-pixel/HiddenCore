@@ -51,11 +51,15 @@ class SwitchPreflightRequest(BaseModel):
             or self.risk.resource != self.resource
         ):
             raise ValueError("Risk metadata must match the model.switch subject and resource")
-        if not any(
-            candidate.model_id == self.target_model_id
-            for candidate in self.optimization.candidates
-        ):
+        if self.target_model_id == self.optimization.current_model_id:
+            raise ValueError("Target model must differ from the current model")
+        if self.resource != f"model:{self.target_model_id}":
+            raise ValueError("Switch resource must exactly match the target model")
+        candidate_ids = {candidate.model_id for candidate in self.optimization.candidates}
+        if self.target_model_id not in candidate_ids:
             raise ValueError("Target model must exist in the optimizer candidate set")
+        if self.optimization.current_model_id not in candidate_ids:
+            raise ValueError("Current model must exist in the optimizer candidate set")
         return self
 
 
@@ -149,8 +153,9 @@ def preflight_switch(
     credential_ready = _credential_reference_configured(request.credential_reference)
     health_ready = bool(
         health
+        and health["entity_type"] == "resource"
         and health["circuit_breaker"] == "closed"
-        and health["sample_count"] >= 6
+        and health["sample_count"] >= resilience_engine.min_samples
     )
     policy_ready = policy_decision == "allow"
     risk_ready = risk_result.recommended_action not in {"require_approval", "block"}
