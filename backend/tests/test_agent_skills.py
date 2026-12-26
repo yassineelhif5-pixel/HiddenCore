@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 
 from hidden_core.main import app
+from hidden_core.mcp_server import ghost_simulate as mcp_ghost_simulate, switch_preflight as mcp_switch_preflight
 from hidden_core.optimizer import OptimizationRequest
 from hidden_core.policy import Policy, PolicyEngine
 from hidden_core.resilience import ResilienceEngine, RuntimeObservation
@@ -287,3 +288,34 @@ def test_ghost_and_switch_api_endpoints_require_authenticated_agent(monkeypatch)
     assert switch.json()["execution_mode"] == "recommendation_only"
     assert switch.json()["executed"] is False
     assert switch.json()["ready_for_execution"] is False
+
+
+def test_mcp_ghost_tool_uses_read_only_runtime():
+    result = mcp_ghost_simulate(
+        subject="agent:invoice-reader",
+        action="document.read",
+        resource="document:invoice-123",
+    )
+    assert result["skill"] == "ghost"
+    assert result["mode"] == "SIMULATED"
+    assert result["executed"] is False
+    assert result["state_changed"] is False
+
+
+def test_mcp_switch_tool_never_performs_live_switch():
+    result = mcp_switch_preflight(
+        subject="agent:finance",
+        target_model_id="model-target",
+        resource="model:model-target",
+        optimization=_optimization().model_dump(mode="json"),
+        risk=RiskAssessmentRequest(
+            agent_id="agent:finance",
+            action="model.switch",
+            resource="model:model-target",
+            data_sensitivity="public",
+        ).model_dump(mode="json"),
+    )
+    assert result["skill"] == "switch"
+    assert result["execution_mode"] == "recommendation_only"
+    assert result["executed"] is False
+    assert result["live_switch_supported"] is False
