@@ -35,7 +35,7 @@ def _agent_public_keys() -> dict[str, dict[str, str]]:
     except json.JSONDecodeError as exc:
         raise RuntimeError("HC_AGENT_PUBLIC_KEYS must be a JSON object") from exc
     if not isinstance(value, dict):
-        raise RuntimeError("HC_AGENT_PUBLIC_KEYS must map agent IDs to key maps")
+        raise TypeError("HC_AGENT_PUBLIC_KEYS must map agent IDs to key maps")
     result: dict[str, dict[str, str]] = {}
     for agent_id, keys in value.items():
         if (
