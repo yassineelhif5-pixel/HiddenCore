@@ -11,7 +11,6 @@ from hidden_core.skills_runtime import (
     preflight_switch,
     simulate_ghost,
 )
-from hidden_core.risk import RiskAssessmentRequest
 try: from mcp.server.fastmcp import FastMCP
 except ImportError as exc: raise RuntimeError("Install hidden-core[mcp]") from exc
 mcp=FastMCP("HIDDEN CORE")
