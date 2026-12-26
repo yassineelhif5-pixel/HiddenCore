@@ -77,3 +77,29 @@ def test_technical_event_limits_attribute_count():
             event_type="usage",
             attributes={f"field_{index}": index for index in range(101)},
         )
+
+
+def test_alert_metadata_is_bounded_and_channels_are_unique():
+    with pytest.raises(ValueError):
+        AlertIn(
+            source="test", event_type="security", severity="high",
+            message="test", metadata={f"field_{index}": index for index in range(51)},
+        )
+    with pytest.raises(ValueError):
+        AlertIn(
+            source="test", event_type="security", severity="high",
+            message="test", channels=["api", "api"],
+        )
+
+
+def test_alert_deduplication_state_is_bounded():
+    manager = AlertManager(max_items=100)
+    for index in range(150):
+        manager.create(AlertIn(
+            source="test",
+            event_type=f"event-{index}",
+            severity="info",
+            message=f"message-{index}",
+        ))
+    assert len(manager.items) == 100
+    assert len(manager.recent) <= 100
