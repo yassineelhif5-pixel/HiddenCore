@@ -230,7 +230,16 @@ def test_switch_preflight_holds_without_credential_or_health_evidence(monkeypatc
 
 def test_switch_request_requires_target_candidate_and_matching_risk_scope():
     try:
-        _switch_request(target_model_id="model-missing", resource="model:model-missing")
+        _switch_request(
+            target_model_id="model-missing",
+            resource="model:model-missing",
+            risk=RiskAssessmentRequest(
+                agent_id="agent:finance",
+                action="model.switch",
+                resource="model:model-missing",
+                data_sensitivity="public",
+            ),
+        )
     except ValueError as exc:
         assert "Target model must exist" in str(exc)
     else:
