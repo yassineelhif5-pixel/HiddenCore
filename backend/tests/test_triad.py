@@ -110,7 +110,6 @@ def test_triad_valid_a_b_and_signed_pdp_proofs_produce_c_attestation():
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v7",
-        approval_required=True,
         approval_proof=approval,
         expected_previous_chain_hash="b" * 64,
     )
