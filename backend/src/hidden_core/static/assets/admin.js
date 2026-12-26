@@ -107,7 +107,7 @@ async function loadRouteEvents(){
   const card=document.createElement("article");card.className="route-rule";
   const title=document.createElement("b");title.textContent=(event.event_type||"event")+" · "+(event.observation_source||"API workload");
   const detail=document.createElement("p");detail.textContent=(event.subject||"agent inconnu")+" · "+(event.action||"action inconnue")+" · "+(event.resource||"ressource inconnue")+" · HTTP "+(event.http_status_code??"—")+" · "+(event.observed_latency_ms??"—")+" ms · PEP "+(event.pep_decision||"—")+" · "+(event.selected_action||"—");
-  const time=document.createElement("span");time.className="route-state";time.textContent=event.route_id||"";
+  const time=document.createElement("span");time.className="route-state";time.textContent=event.observed_at||event.route_id||"";
   card.append(title,time,detail);root.append(card);
  }
 }
