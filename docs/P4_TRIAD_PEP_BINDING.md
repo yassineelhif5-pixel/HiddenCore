@@ -27,9 +27,8 @@ result = verifier.execute(
     action=action,
     resource=resource,
     operation=protected_callback,
-    ed25519_public_key=trusted_pdp_public_key,
     triad_attestation=attestation,
-    triad_verifier_public_key=trusted_verifier_public_key,
+    triad_trust_registry=trusted_key_registry,
     require_triad_attestation=True,
 )
 ```
@@ -46,7 +45,7 @@ Missing, invalid, expired or mismatched evidence returns DENY without invoking t
 
 ## Configuration and trust
 
-The deployment must provision separate Ed25519 public keys for A, B, the PDP signer and C. The private keys remain in their respective trust domains. The current library receives these trust maps and keys from its caller; it does not yet load them from a managed trust registry, KMS/HSM or certificate authority.
+The deployment must provision separate Ed25519 public keys for A, B, the PDP signer and C. The PEP's TRIAD-required mode requires a `TriadKeyRegistry` snapshot and resolves the PDP and verifier public keys by their signed identity and key IDs; it does not accept a key supplied by the permit or attestation. The private keys remain in their respective trust domains. The registry is currently a static in-process snapshot, not a managed CA, KMS/HSM or live revocation feed.
 
 The PEP option is opt-in. The API does not globally require TRIAD and no automatic middleware intercepts every connector, database action or LLM egress. Deployments must explicitly enable `require_triad_attestation=True` at each protected operation boundary.
 
