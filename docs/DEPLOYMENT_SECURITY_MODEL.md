@@ -49,7 +49,7 @@ Encryption protects confidentiality; it does not, by itself, prove who sent a re
 6. Rate limiting, request-size limits, schema validation, and security event logging.
 7. Optional AES-256-GCM payload encryption for sensitive data that must remain confidential beyond the TLS termination boundary.
 
-Do not expose an unauthenticated API protected only by a static API key, encrypted password string, URL token, or obfuscated endpoint. Do not put secrets in query strings, browser JavaScript, logs, or source code. If an API must be internet-reachable, use a gateway/WAF, mTLS where client support permits, signed requests, strong rate limits, DDoS protection, and an explicit allowlist or private access path.
+Do not expose an API protected only by a static API key, encrypted password string, URL token, or obfuscated endpoint. Do not put secrets in query strings, browser JavaScript, logs, or source code. If an API must be internet-reachable, use a gateway/WAF, mTLS where client support permits, signed requests, strong rate limits, DDoS protection, and an explicit allowlist or private access path.
 
 ## Three-identity request flow
 
