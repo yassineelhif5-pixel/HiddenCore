@@ -285,10 +285,10 @@ def test_workload_nonce_is_shared_between_authenticator_instances(monkeypatch):
     timestamp = str(int(time.time()))
     nonce = "nonce-shared-123456789"
     signature = first.sign(secret, "agent:shared", "POST", "/v1/test", timestamp, nonce, payload)
-    kwargs = dict(
-        agent_id="agent:shared", method="POST", path="/v1/test",
-        timestamp=timestamp, nonce=nonce, signature=signature, payload=payload,
-    )
+    kwargs = {
+        "agent_id": "agent:shared", "method": "POST", "path": "/v1/test",
+        "timestamp": timestamp, "nonce": nonce, "signature": signature, "payload": payload,
+    }
     assert first.verify(**kwargs) == (True, "verified")
     assert second.verify(**kwargs) == (False, "request_replay_detected")
 
@@ -306,11 +306,11 @@ def test_permit_consumption_is_shared_between_verifier_instances():
         policy_id="policy-1", ttl_seconds=15, now=now,
     )
     called = []
-    args = dict(
-        decision=permit, secret="permit-secret", subject="agent:shared",
-        action="document.read", resource="document:123",
-        operation=lambda: called.append("executed"),
-    )
+    args = {
+        "decision": permit, "secret": "permit-secret", "subject": "agent:shared",
+        "action": "document.read", "resource": "document:123",
+        "operation": lambda: called.append("executed"),
+    }
     assert first.execute(**args).executed
     replay = second.execute(**args)
     assert replay.decision == "deny"
@@ -324,7 +324,8 @@ def test_workload_authentication_fails_closed_when_replay_store_is_unavailable(m
 
     class BrokenStore:
         def consume_once(self, key, ttl_seconds):
-            raise ConnectionError("redis unavailable")
+            from hidden_core.replay_store import ReplayStoreUnavailable
+            raise ReplayStoreUnavailable("redis unavailable")
 
     auth = WorkloadAuthenticator(replay_store=BrokenStore())
     payload = {"action": "observe"}
