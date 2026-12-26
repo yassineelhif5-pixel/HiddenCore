@@ -50,7 +50,7 @@ function renderRouteRules(){
  for(const rule of routeRules){
   const card=document.createElement("article");card.className="route-rule";
   const title=document.createElement("b");title.textContent=rule.name+" · "+(routeLabels[rule.trigger]||rule.trigger);
-  const detail=document.createElement("p");detail.textContent="Priorité "+rule.priority+" · "+(routeLabels[rule.route_action]||rule.route_action)+" · "+(rule.agent_id||"Tous les agents")+" · "+(rule.action||"");
+  const detail=document.createElement("p");detail.textContent="Priorité "+rule.priority+" · "+(routeLabels[rule.route_action]||rule.route_action)+" · "+(rule.agent_id||"Tous les agents")+" · "+(rule.operation||"");
   const status=document.createElement("span");status.className="route-state";status.textContent=rule.enabled?"ACTIVE":"DÉSACTIVÉE";
   const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Supprimer";
   remove.addEventListener("click",()=>{routeRules=routeRules.filter(x=>x.rule_id!==rule.rule_id);renderRouteRules();$("route-save-status").textContent="Modifications non enregistrées.";});
