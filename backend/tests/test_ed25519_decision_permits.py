@@ -158,6 +158,9 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
     permit = SignedDecision(**response.json())
     assert permit.signature_algorithm == "ed25519"
     assert permit.key_id == "pep-2026-01"
+    assert permit.request_id == nonce
+    assert len(permit.request_digest) == 64
+    assert permit.policy_version == "policy-v1"
     verifier = PermitVerifier(clock=lambda: int(time.time()), replay_store=MemoryReplayStore())
     result = verifier.execute(
         permit,
