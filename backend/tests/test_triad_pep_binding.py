@@ -102,7 +102,6 @@ def _triad_permit_bundle(now=5_000):
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v9",
-        approval_required=True,
         approval_proof=approval,
         expected_previous_chain_hash="e" * 64,
     )
