@@ -22,6 +22,7 @@ from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
 from hidden_core.pep import PolicyEnforcementPoint, sign_decision
 from hidden_core.workload_auth import workload_authenticator
+from hidden_core.workload_ed25519 import Ed25519WorkloadAuthenticator
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
@@ -53,6 +54,9 @@ audit_chain = AuditChain()
 shared_cache = build_cache()
 shield_core = ShieldHiddenCore()
 pep_engine = PolicyEnforcementPoint(policy_engine, risk_engine)
+ed25519_workload_authenticator = Ed25519WorkloadAuthenticator(
+    replay_store=workload_authenticator.replay_store
+)
 
 
 class PEPAuthorizationRequest(EvaluationRequest):
@@ -252,6 +256,8 @@ def authorize_protected_operation(
     x_hc_timestamp: str = Header(),
     x_hc_nonce: str = Header(),
     x_hc_signature: str = Header(),
+    x_hc_signature_algorithm: str = Header(default="hmac-sha256"),
+    x_hc_key_id: str | None = Header(default=None),
 ) -> dict[str, object]:
     """Return a short-lived signed policy decision for a downstream PEP."""
     if request.subject != x_hc_agent_id:
@@ -267,15 +273,31 @@ def authorize_protected_operation(
     if len(signing_key.encode()) < 32:
         raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
     payload = request.model_dump(mode="json")
-    valid, reason = workload_authenticator.verify(
-        agent_id=x_hc_agent_id,
-        method="POST",
-        path="/v1/pep/authorize",
-        timestamp=x_hc_timestamp,
-        nonce=x_hc_nonce,
-        signature=x_hc_signature,
-        payload=payload,
-    )
+    if x_hc_signature_algorithm == "hmac-sha256":
+        valid, reason = workload_authenticator.verify(
+            agent_id=x_hc_agent_id,
+            method="POST",
+            path="/v1/pep/authorize",
+            timestamp=x_hc_timestamp,
+            nonce=x_hc_nonce,
+            signature=x_hc_signature,
+            payload=payload,
+        )
+    elif x_hc_signature_algorithm == "ed25519":
+        if not x_hc_key_id:
+            raise HTTPException(status_code=401, detail="missing_workload_key_id")
+        valid, reason = ed25519_workload_authenticator.verify(
+            agent_id=x_hc_agent_id,
+            key_id=x_hc_key_id,
+            method="POST",
+            path="/v1/pep/authorize",
+            timestamp=x_hc_timestamp,
+            nonce=x_hc_nonce,
+            signature=x_hc_signature,
+            payload=payload,
+        )
+    else:
+        raise HTTPException(status_code=400, detail="unsupported_workload_signature_algorithm")
     if not valid:
         raise HTTPException(status_code=401, detail=reason)
 
