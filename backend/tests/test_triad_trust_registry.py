@@ -6,6 +6,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from hidden_core.pep import PermitVerifier, SignedDecision
 from hidden_core.replay_store import MemoryReplayStore
 from hidden_core.triad import (
     ApprovalProof,
@@ -206,6 +207,23 @@ def test_triad_verifier_and_pep_can_resolve_all_keys_from_registry():
         expected_pdp_decision_id=pdp.decision_id,
         clock=lambda: 10_001,
     )
+    pep = PermitVerifier(
+        clock=lambda: 10_000,
+        replay_store=MemoryReplayStore(clock=lambda: 10_000),
+    )
+    result = pep.execute(
+        SignedDecision(**pdp.__dict__),
+        secret=None,
+        subject=workload.workload_id,
+        action=workload.action,
+        resource=workload.resource,
+        operation=lambda: "protected-effect",
+        triad_attestation=attestation,
+        triad_trust_registry=registry,
+        require_triad_attestation=True,
+    )
+    assert result.executed
+    assert result.output == "protected-effect"
 
 
 def test_registry_can_be_loaded_from_environment(monkeypatch):
