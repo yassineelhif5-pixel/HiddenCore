@@ -130,6 +130,16 @@ def test_ghost_holds_high_impact_action_when_risk_metadata_is_missing():
     assert result["executed"] is False
 
 
+def test_ghost_rejects_business_payload_in_context():
+    with pytest.raises(ValueError, match="technical metadata keys only"):
+        GhostSimulationRequest(
+            subject="agent:reader",
+            action="document.read",
+            resource="document:123",
+            context={"prompt": "private customer text"},
+        )
+
+
 def test_ghost_rejects_risk_metadata_for_another_scope():
     try:
         GhostSimulationRequest(
