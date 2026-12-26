@@ -44,6 +44,8 @@ jobs:
       - name: Validate environment template
         run: |
           python -c 'from pathlib import Path; keys=[line.split("=",1)[0] for line in Path(".env.example").read_text().splitlines() if line and not line.lstrip().startswith("#") and "=" in line]; assert len(keys)==len(set(keys)), "duplicate environment keys in .env.example"'
+      - name: Validate agent skill manifests and runtime bindings
+        run: python scripts/validate_skills.py
       - name: Validate Compose configuration
         env:
           HC_PUBLIC_HOST: hidden-core.example.test

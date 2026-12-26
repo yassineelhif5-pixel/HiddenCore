@@ -29,6 +29,12 @@ from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
 from hidden_core.resilience import RuntimeObservation, resilience_engine
+from hidden_core.skills_runtime import (
+    GhostSimulationRequest,
+    SwitchPreflightRequest,
+    preflight_switch,
+    simulate_ghost,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -384,6 +390,38 @@ def evaluate_policy(request: EvaluationRequest) -> EvaluationResult:
         )
     )
     return EvaluationResult(decision=decision, reason=reason, policy_id=policy_id)
+
+
+@app.post("/v1/skills/ghost/simulate")
+def ghost_skill_simulate(
+    request: GhostSimulationRequest,
+    x_hc_agent_id: str = Header(),
+) -> dict[str, object]:
+    """Run a read-only policy/risk/resilience simulation; never execute the action."""
+    if request.subject != x_hc_agent_id:
+        raise HTTPException(status_code=403, detail="Skill subject does not match authenticated agent")
+    return simulate_ghost(
+        request,
+        policy_engine=policy_engine,
+        risk_engine=risk_engine,
+        resilience_engine=resilience_engine,
+    )
+
+
+@app.post("/v1/skills/switch/preflight")
+def switch_skill_preflight(
+    request: SwitchPreflightRequest,
+    x_hc_agent_id: str = Header(),
+) -> dict[str, object]:
+    """Run a policy-aware failover preflight; live switching is not supported."""
+    if request.subject != x_hc_agent_id:
+        raise HTTPException(status_code=403, detail="Skill subject does not match authenticated agent")
+    return preflight_switch(
+        request,
+        policy_engine=policy_engine,
+        risk_engine=risk_engine,
+        resilience_engine=resilience_engine,
+    )
 
 
 @app.post("/v1/risk/assess")
