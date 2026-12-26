@@ -161,7 +161,8 @@ class TriadKeyRegistry:
         if (
             not isinstance(document, dict)
             or isinstance(document.get("version"), bool)
-            or not isinstance(document.get("version"), int)\n            or document.get("version") != 1
+            or not isinstance(document.get("version"), int)
+            or document.get("version") != 1
             or not isinstance(document.get("keys"), dict)
             or set(document) != {"version", "keys"}
         ):
