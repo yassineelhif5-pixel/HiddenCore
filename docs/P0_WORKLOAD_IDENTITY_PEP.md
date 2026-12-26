@@ -1,0 +1,39 @@
+# P0 — Workload identity and Policy Enforcement Point
+
+## Scope implemented in this phase
+
+This phase introduces an initial signed workload request protocol and a reusable PEP primitive.
+
+### Workload request authentication
+
+The `POST /v1/pep/authorize` endpoint requires all of the following:
+- `X-HC-Agent-ID`: provisioned agent identity.
+- `Authorization: Bearer <agent-secret>`: the unique secret already assigned to that agent in `HC_AGENT_TOKENS`.
+- `X-HC-Timestamp`: Unix timestamp within a 60-second clock-skew window.
+- `X-HC-Nonce`: random URL-safe nonce, 16–128 characters.
+- `X-HC-Signature`: HMAC-SHA256 signature of a canonical request envelope.
+
+The signature covers protocol version, agent ID, HTTP method, path, timestamp, nonce and SHA-256 of canonical JSON request metadata. This prevents a captured signature from being replayed for another operation, route, payload or method.
+
+A nonce is accepted once per agent. Stale timestamps, invalid signatures, quarantined identities, unknown agents and replayed nonces are rejected.
+
+### Policy Enforcement Point
+
+The `PolicyEnforcementPoint.execute()` library method evaluates the deterministic policy and optional HC-RISK assessment before invoking a protected callback:
+- `deny`: callback is never invoked.
+- `hold`: callback is never invoked; an approval process must resolve the hold.
+- `allow`: callback is invoked only after successful evaluation.
+
+HC-RISK recommendations of `block` become `deny`; `require_approval` becomes `hold`. A `monitor` recommendation does not override an explicit policy allow.
+
+The remote `/v1/pep/authorize` endpoint returns a short-lived (maximum 15 seconds) HMAC-signed decision scoped to the exact subject, action and resource. A downstream PEP can use `PermitVerifier.execute()` immediately before the protected side effect. The verifier checks signature, exact scope, expiry and one-time use before invoking its callback.
+
+## Important limits
+
+This is an initial symmetric HMAC protocol, **not** mTLS, Ed25519, certificate-bound identity or HC-TRIAD. Workload secrets remain bearer-equivalent shared secrets and require secure provisioning and rotation.
+
+Nonce and consumed-permit stores are process-local. They do not provide cross-worker or cross-replica replay protection. A production rollout must use an atomic shared store (for example Redis with TLS and an appropriate atomic insert/expiry operation), workload secret management, key rotation/revocation, and independent protocol review.
+
+The PEP only controls a protected side effect when `execute()` or `PermitVerifier.execute()` is placed at that actual action boundary. Calling `/v1/pep/authorize` alone only obtains a signed decision; it does not stop another application from bypassing the PEP. Integrations must fail closed if the decision service or verifier is unavailable.
+
+HIDDEN CORE remains metadata-only. The protocol signs operation metadata and never reads prompts, documents, RAG results, database rows or business payloads.
