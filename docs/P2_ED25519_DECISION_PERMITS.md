@@ -27,7 +27,7 @@ The returned permit contains `signature_algorithm: "ed25519"`, a `key_id`, and a
 
 ## Verification
 
-A downstream PEP uses `PermitVerifier.execute(..., secret=None, ed25519_public_key=<trusted-public-key>)`. It must provide the public key from its trusted configuration. Signature, exact subject/action/resource scope, expiry and one-time replay checks are performed before an ALLOW callback is invoked. Missing keys, invalid signatures and replay-store outages fail closed.
+A downstream PEP uses `PermitVerifier.execute(..., secret=None, ed25519_public_key=<trusted-public-key>)`. The permit also carries a request ID (derived from the authenticated workload nonce), SHA-256 request digest and policy version. When HC-TRIAD enforcement is required, set `require_triad_attestation=True` and supply both `triad_attestation` and `triad_verifier_public_key`. The verifier then requires C's attestation to match the permit request ID, workload, digest, action, resource and policy version before it consumes the permit or invokes the ALLOW callback. Missing or mismatched evidence fails closed.
 
 The current library API accepts one configured Ed25519 public key per verifier call. A production key registry/rotation manager, signed revocation distribution and certificate-backed key lifecycle are not included in this increment.
 
