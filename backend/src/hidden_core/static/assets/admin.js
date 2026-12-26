@@ -62,6 +62,10 @@ function renderRouteRules(){
 async function loadRouteRules(){
  const data=await api("/v1/admin/route-rules");routeRules=data.rules||[];renderRouteRules();
 }
+$("route-trigger").addEventListener("change",()=>{
+ const defaults={api_error:400,latency:1500,risk:50,content_verification:1,agent_health:1,language_mismatch:1,manual:1,any:1};
+ $("route-threshold").value=defaults[$("route-trigger").value]||1;
+});
 $("route-add").addEventListener("click",()=>{
  const trigger=$("route-trigger").value,action=$("route-action").value;
  const targetModel=$("route-model").value.trim(),targetLanguage=$("route-language").value.trim();
