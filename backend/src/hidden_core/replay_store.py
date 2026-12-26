@@ -12,6 +12,10 @@ import time
 from typing import Protocol
 
 
+class ReplayStoreUnavailable(RuntimeError):
+    """The configured shared replay store could not enforce atomic consumption."""
+
+
 class ReplayStore(Protocol):
     def consume_once(self, key: str, ttl_seconds: int) -> bool:
         """Atomically reserve key for its TTL; return False when already reserved."""
@@ -59,7 +63,13 @@ class RedisReplayStore:
         if ttl_seconds <= 0:
             raise ValueError("ttl_seconds must be positive")
         digest = hashlib.sha256(key.encode()).hexdigest()
-        result = self.client.set(self.prefix + digest, "1", nx=True, ex=ttl_seconds)
+        try:
+            result = self.client.set(self.prefix + digest, "1", nx=True, ex=ttl_seconds)
+        except Exception as exc:
+            from redis.exceptions import RedisError
+            if isinstance(exc, RedisError):
+                raise ReplayStoreUnavailable("Redis replay store is unavailable") from exc
+            raise
         return bool(result)
 
 
