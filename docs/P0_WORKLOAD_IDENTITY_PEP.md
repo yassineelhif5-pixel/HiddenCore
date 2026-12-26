@@ -21,7 +21,7 @@ A nonce is accepted once per agent. Stale timestamps, invalid signatures, quaran
 
 The `PolicyEnforcementPoint.execute()` library method evaluates the deterministic policy and optional HC-RISK assessment before invoking a protected callback:
 - `deny`: callback is never invoked.
-- `hold`: callback is never invoked; an approval process must resolve the hold.
+- `hold`: callback is never invoked; an approval process must resolve the hold. High-impact actions (delete, purge, export, permission, credential, secret, publish, share) are held when risk metadata is omitted.
 - `allow`: callback is invoked only after successful evaluation.
 
 HC-RISK recommendations of `block` become `deny`; `require_approval` becomes `hold`. A `monitor` recommendation does not override an explicit policy allow.
