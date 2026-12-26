@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from hidden_core.main import PEPAuthorizationRequest, app
 from hidden_core.pep import PermitVerifier, SignedDecision, sign_decision
 from hidden_core.replay_store import MemoryReplayStore
+from hidden_core.workload_auth import WorkloadAuthenticator
 
 
 def _keys():
@@ -22,7 +23,9 @@ def _keys():
         encoding=serialization.Encoding.Raw,
         format=serialization.PublicFormat.Raw,
     )
-    encode = lambda value: base64.urlsafe_b64encode(value).decode().rstrip("=")
+    def encode(value: bytes) -> str:
+        return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
     return encode(private_raw), encode(public_raw)
 
 
@@ -87,8 +90,8 @@ def test_ed25519_permit_rejects_tampering_and_wrong_key():
         "operation": lambda: called.append("executed"),
     }
     assert verifier.execute(permit, **common, ed25519_public_key=other_public_key).reason == "permit_signature_invalid"
-    tampered = SignedDecision(**{**permit.__dict__, "resource": "document:other"})
-    assert verifier.execute(tampered, **common, ed25519_public_key=public_key).reason == "permit_scope_mismatch"
+    tampered = SignedDecision(**{**permit.__dict__, "reason": "forged reason"})
+    assert verifier.execute(tampered, **common, ed25519_public_key=public_key).reason == "permit_signature_invalid"
     assert called == []
 
 
@@ -128,11 +131,7 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
     monkeypatch.setenv("HC_PEP_DECISION_ALGORITHM", "ed25519")
     monkeypatch.setenv("HC_PEP_ED25519_PRIVATE_KEY", private_key)
     monkeypatch.setenv("HC_PEP_ED25519_KEY_ID", "pep-2026-01")
-    monkeypatch.setenv(
-        "HC_AGENT_PUBLIC_KEYS",
-        json.dumps({agent_id: {"agent-2026-01": _keys()[1]}}),
-    )
-    request = PEPAuthorizationRequest(
+     request = PEPAuthorizationRequest(
         subject=agent_id,
         action="document.read",
         resource="document:api-test",
@@ -141,7 +140,7 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
     payload = request.model_dump(mode="json")
     timestamp = str(int(time.time()))
     nonce = "nonce-pep-ed25519-api-001"
-    signature = __import__("hidden_core.workload_auth", fromlist=["WorkloadAuthenticator"]).WorkloadAuthenticator.sign(
+    signature = WorkloadAuthenticator.sign(
         agent_secret, agent_id, "POST", "/v1/pep/authorize", timestamp, nonce, payload
     )
     response = TestClient(app).post(
