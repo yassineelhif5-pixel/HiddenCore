@@ -15,5 +15,5 @@ Resolve the requested source and target. Validate configured credentials by refe
 - The request must include matching `model.switch` risk metadata.
 - Credential references are restricted to `env:NAME`; the runtime only checks whether the variable exists and never returns its value.
 - A recent, healthy resource sample, explicit allow policy, acceptable risk and optimizer preference are required for a passing preflight.
-- No live provider adapter is registered in this prototype. The result always remains `recommendation_only`, with `executed=false` and `ready_for_execution=false`.
+- No live provider adapter is registered in this prototype. The result may recommend `switch_candidate` if preflight checks pass, but always reports the missing adapter as an execution blocker and remains `recommendation_only`, with `executed=false` and `ready_for_execution=false`.
 - A recommendation is not a switch. Never change a live route, provider or credential through this skill.
