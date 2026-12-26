@@ -166,6 +166,12 @@ class RouteObservationMiddleware(BaseHTTPMiddleware):
                 result["http_status_code"] = status
                 result["observed_latency_ms"] = elapsed_ms
                 route_event_store.add(result)
+                audit_chain.append(
+                    subject=agent_id,
+                    action=f"route:{action}",
+                    resource=resource,
+                    decision=str(result["pep_decision"]),
+                )
             except (TypeError, ValueError, RuntimeError):
                 # Observation must never replace or alter the original API response.
                 pass
