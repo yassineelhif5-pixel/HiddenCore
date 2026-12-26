@@ -107,6 +107,8 @@ def test_registry_supports_overlapping_key_rotation_and_unknown_key_denial():
 def test_registry_rejects_invalid_schema_and_short_public_key():
     with pytest.raises(ValueError, match="schema version"):
         TriadKeyRegistry.from_json('{"version":2,"keys":{}}')
+    with pytest.raises(ValueError, match="schema version"):
+        TriadKeyRegistry.from_json('{"version":true,"keys":{}}')
     with pytest.raises(TriadVerificationError, match="invalid_key_length"):
         TriadKeyRegistry.from_json(_registry_json("short"))
 
