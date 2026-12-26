@@ -9,6 +9,7 @@ from hidden_core.replay_store import MemoryReplayStore
 from hidden_core.triad import (
     ApprovalProof,
     HCTriadVerifier,
+    PDPDecisionProof,
     WorkloadProof,
     sign_approval_proof,
     sign_workload_proof,
@@ -34,10 +35,11 @@ def _key_pair():
 
 
 def _triad_permit_bundle(now=5_000):
-    request_id = "request-bound-001"
+    request_id = "nonce-workload-binding-0001"
     digest = "d" * 64
     workload_private, workload_public = _key_pair()
     approval_private, approval_public = _key_pair()
+    pdp_private, pdp_public = _key_pair()
     verifier_private, verifier_public = _key_pair()
     workload = WorkloadProof(
         request_id=request_id,
@@ -49,13 +51,11 @@ def _triad_permit_bundle(now=5_000):
         policy_version="policy-v9",
         issued_at=now - 1,
         expires_at=now + 10,
-        nonce="nonce-workload-binding-0001",
+        nonce="nonce-triad-workload-proof-01",
         previous_chain_hash="e" * 64,
         signature="",
     )
-    workload = replace(
-        workload, signature=sign_workload_proof(workload, workload_private)
-    )
+    workload = replace(workload, signature=sign_workload_proof(workload, workload_private))
     approval = ApprovalProof(
         approver_id="operator:finance",
         key_id="approval-01",
@@ -66,31 +66,12 @@ def _triad_permit_bundle(now=5_000):
         decision="approve",
         issued_at=now - 1,
         expires_at=now + 10,
-        nonce="nonce-approval-binding-0001",
+        nonce="nonce-triad-approval-proof-01",
         signature="",
     )
-    approval = replace(
-        approval, signature=sign_approval_proof(approval, approval_private)
-    )
-    triad = HCTriadVerifier(
-        workload_public_keys={("agent:finance", "workload-01"): workload_public},
-        approval_public_keys={("operator:finance", "approval-01"): approval_public},
-        verifier_key_id="verifier-01",
-        verifier_private_seed=verifier_private,
-        replay_store=MemoryReplayStore(clock=lambda: now),
-        clock=lambda: now,
-        attestation_ttl_seconds=8,
-    )
-    attestation = triad.verify_and_attest(
-        workload,
-        pdp_decision="allow",
-        expected_policy_version="policy-v9",
-        approval_required=True,
-        approval_proof=approval,
-        expected_previous_chain_hash="e" * 64,
-    )
+    approval = replace(approval, signature=sign_approval_proof(approval, approval_private))
     permit = sign_decision(
-        secret="permit-signing-secret-for-tests",
+        secret=None,
         subject=workload.workload_id,
         action=workload.action,
         resource=workload.resource,
@@ -99,15 +80,37 @@ def _triad_permit_bundle(now=5_000):
         policy_id="policy-v9",
         now=now,
         ttl_seconds=15,
+        algorithm="ed25519",
+        ed25519_private_key=pdp_private,
+        key_id="pdp-issuer-01",
         request_id=request_id,
         request_digest=digest,
         policy_version="policy-v9",
     )
-    return permit, attestation, verifier_public, now
+    pdp_proof = PDPDecisionProof(**permit.__dict__)
+    triad = HCTriadVerifier(
+        workload_public_keys={("agent:finance", "workload-01"): workload_public},
+        approval_public_keys={("operator:finance", "approval-01"): approval_public},
+        pdp_public_keys={"pdp-issuer-01": pdp_public},
+        verifier_key_id="verifier-01",
+        verifier_private_seed=verifier_private,
+        replay_store=MemoryReplayStore(clock=lambda: now),
+        clock=lambda: now,
+        attestation_ttl_seconds=8,
+    )
+    attestation = triad.verify_and_attest(
+        workload,
+        pdp_proof=pdp_proof,
+        expected_policy_version="policy-v9",
+        approval_required=True,
+        approval_proof=approval,
+        expected_previous_chain_hash="e" * 64,
+    )
+    return permit, attestation, pdp_public, verifier_public, now
 
 
 def test_pep_requires_and_validates_matching_triad_attestation():
-    permit, attestation, verifier_public, now = _triad_permit_bundle()
+    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -115,11 +118,12 @@ def test_pep_requires_and_validates_matching_triad_attestation():
     called = []
     result = verifier.execute(
         permit,
-        secret="permit-signing-secret-for-tests",
+        secret=None,
         subject="agent:finance",
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
+        ed25519_public_key=pdp_public,
         triad_attestation=attestation,
         triad_verifier_public_key=verifier_public,
         require_triad_attestation=True,
@@ -129,7 +133,7 @@ def test_pep_requires_and_validates_matching_triad_attestation():
 
 
 def test_pep_fails_closed_when_triad_attestation_is_missing():
-    permit, _, _, now = _triad_permit_bundle()
+    permit, _, pdp_public, _, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -137,11 +141,12 @@ def test_pep_fails_closed_when_triad_attestation_is_missing():
     called = []
     result = verifier.execute(
         permit,
-        secret="permit-signing-secret-for-tests",
+        secret=None,
         subject="agent:finance",
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
+        ed25519_public_key=pdp_public,
         require_triad_attestation=True,
     )
     assert result.decision == "deny"
@@ -150,34 +155,22 @@ def test_pep_fails_closed_when_triad_attestation_is_missing():
 
 
 def test_pep_rejects_attestation_bound_to_another_request_digest():
-    permit, attestation, verifier_public, now = _triad_permit_bundle()
-    altered = sign_decision(
-        secret="permit-signing-secret-for-tests",
-        subject=permit.subject,
-        action=permit.action,
-        resource=permit.resource,
-        decision=permit.decision,
-        reason=permit.reason,
-        policy_id=permit.policy_id,
-        now=now,
-        ttl_seconds=15,
-        request_id=permit.request_id,
-        request_digest="f" * 64,
-        policy_version=permit.policy_version,
-    )
+    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
+    altered = replace(attestation, request_digest="f" * 64)
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
     )
     called = []
     result = verifier.execute(
-        altered,
-        secret="permit-signing-secret-for-tests",
+        permit,
+        secret=None,
         subject="agent:finance",
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
-        triad_attestation=attestation,
+        ed25519_public_key=pdp_public,
+        triad_attestation=altered,
         triad_verifier_public_key=verifier_public,
         require_triad_attestation=True,
     )
@@ -187,7 +180,7 @@ def test_pep_rejects_attestation_bound_to_another_request_digest():
 
 
 def test_pep_rejects_attestation_for_wrong_workload_or_resource():
-    permit, attestation, verifier_public, now = _triad_permit_bundle()
+    permit, attestation, pdp_public, verifier_public, now = _triad_permit_bundle()
     verifier = PermitVerifier(
         clock=lambda: now,
         replay_store=MemoryReplayStore(clock=lambda: now),
@@ -195,11 +188,12 @@ def test_pep_rejects_attestation_for_wrong_workload_or_resource():
     called = []
     result = verifier.execute(
         permit,
-        secret="permit-signing-secret-for-tests",
+        secret=None,
         subject="agent:other",
         action="document.export",
         resource="document:invoice-123",
         operation=lambda: called.append("executed"),
+        ed25519_public_key=pdp_public,
         triad_attestation=attestation,
         triad_verifier_public_key=verifier_public,
         require_triad_attestation=True,
