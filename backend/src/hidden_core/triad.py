@@ -547,6 +547,7 @@ def verify_attestation(
         or attestation.issued_at > now
         or attestation.expires_at <= now
         or attestation.expires_at - attestation.issued_at > 15
+        or not _ID.fullmatch(attestation.verifier_id)
         or not _KEY_ID.fullmatch(attestation.verifier_key_id)
     ):
         return False
