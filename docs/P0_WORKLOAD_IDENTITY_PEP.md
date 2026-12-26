@@ -34,7 +34,7 @@ Provision public keys only in the HIDDEN CORE server environment using `HC_AGENT
 
 Private keys remain with workload owners and must never be copied into HIDDEN CORE, source control, logs or browser code. Multiple key IDs allow a controlled overlap during rotation; removing a key ID revokes it. Once an agent has an Ed25519 public key registered, the API rejects legacy HMAC signatures for that agent to prevent algorithm downgrade. The current Shield perimeter still requires the existing per-agent bearer credential in addition to the Ed25519 signature. This is therefore an additional asymmetric proof, not yet a replacement for bearer authentication or mTLS.
 
-The signed PEP decision returned by the endpoint remains HMAC-SHA256 using `HC_PEP_SIGNING_KEY`; Ed25519-signed decision permits and the full HC-TRIAD verifier are separate future work.
+The signed PEP decision returned by the endpoint uses HMAC-SHA256 by default. It can be switched explicitly to Ed25519 with `HC_PEP_DECISION_ALGORITHM=ed25519`, `HC_PEP_ED25519_PRIVATE_KEY` and `HC_PEP_ED25519_KEY_ID`; see [P2 Ed25519 decision permits](P2_ED25519_DECISION_PERMITS.md). The initial HC-TRIAD cryptographic library now verifies A's workload proof, optional B approval proof, policy version and chain reference, and signs a short-lived C attestation. This is not yet a deployed independent verifier service or a full mTLS/OIDC/PEP integration.
 
 ### Policy Enforcement Point
 
