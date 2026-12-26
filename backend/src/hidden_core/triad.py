@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import re
+import secrets
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
@@ -17,6 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
@@ -341,6 +343,18 @@ class HCTriadVerifier:
         )
         self.replay_store = replay_store or build_replay_store()
         self.clock = clock or time.time
+        if self.trust_registry:
+            trusted_verifier_key = self.trust_registry.resolve(
+                "verifier", self.verifier_id, self.verifier_key_id, now=int(self.clock())
+            )
+            derived_public_key = base64.urlsafe_b64encode(
+                self.verifier_private_key.public_key().public_bytes(
+                    encoding=serialization.Encoding.Raw,
+                    format=serialization.PublicFormat.Raw,
+                )
+            ).decode().rstrip("=")
+            if not secrets.compare_digest(trusted_verifier_key, derived_public_key):
+                raise ValueError("Verifier private key does not match the trusted public key")
         self.max_proof_ttl_seconds = max(1, min(60, max_proof_ttl_seconds))
         self.attestation_ttl_seconds = max(1, min(15, attestation_ttl_seconds))
 
