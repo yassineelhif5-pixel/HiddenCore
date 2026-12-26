@@ -90,7 +90,12 @@ class WorkloadAuthenticator:
             return False, "workload_not_provisioned"
         if len(secret.encode()) < 32:
             return False, "workload_secret_too_short"
-        if not timestamp.isdigit() or not _NONCE_PATTERN.fullmatch(nonce):
+        if (
+            not timestamp.isdigit()
+            or len(timestamp) > 12
+            or not _NONCE_PATTERN.fullmatch(nonce)
+            or not re.fullmatch(r"sha256=[0-9a-f]{64}", signature)
+        ):
             return False, "invalid_signature_headers"
         issued_at = int(timestamp)
         if abs(self.clock() - issued_at) > self.max_clock_skew_seconds:
