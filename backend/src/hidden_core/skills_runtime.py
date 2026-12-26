@@ -34,7 +34,7 @@ class GhostSimulationRequest(EvaluationRequest):
             if key not in allowed:
                 raise ValueError("Ghost context accepts technical metadata keys only")
             if not isinstance(value, (str, int, float, bool, type(None))):
-                raise ValueError("Ghost context values must be scalar technical metadata")
+                raise TypeError("Ghost context values must be scalar technical metadata")
             if isinstance(value, str) and len(value) > 256:
                 raise ValueError("Ghost context strings must not exceed 256 characters")
         return self
