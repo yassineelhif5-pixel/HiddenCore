@@ -6,7 +6,7 @@ import hashlib
 import hmac
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
@@ -73,13 +73,15 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
 
 
 def _decode_key(encoded: str, expected_length: int) -> bytes:
+    if not isinstance(encoded, str) or not __import__("re").fullmatch(r"[A-Za-z0-9_-]+", encoded):
+        raise ValueError("Ed25519 values must use unpadded base64url encoding")
     try:
         padded = encoded + "=" * (-len(encoded) % 4)
         raw = base64.b64decode(padded, altchars=b"-_", validate=True)
     except (ValueError, base64.binascii.Error) as exc:
-        raise ValueError("Invalid base64url Ed25519 key") from exc
+        raise ValueError("Invalid base64url Ed25519 value") from exc
     if len(raw) != expected_length:
-        raise ValueError(f"Ed25519 key must contain exactly {expected_length} bytes")
+        raise ValueError(f"Ed25519 value must contain exactly {expected_length} bytes")
     return raw
 
 
@@ -193,9 +195,8 @@ class PermitVerifier:
     def execute(
         self, decision: SignedDecision, *, secret: str | None, subject: str, action: str,
         resource: str, operation: Callable[[], Any],
-        ed25519_public_key: str | None = None,
+        ed25519_public_keys: Mapping[str, str] | None = None,
         triad_attestation: VerifierAttestation | None = None,
-        triad_verifier_public_key: str | None = None,
         triad_trust_registry: TriadKeyRegistry | None = None,
         require_triad_attestation: bool = False,
     ) -> EnforcementResult:
@@ -216,7 +217,17 @@ class PermitVerifier:
             expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
             valid_signature = hmac.compare_digest(expected, decision.signature)
         elif decision.signature_algorithm == "ed25519":
-            if not decision.key_id or (not ed25519_public_key and triad_trust_registry is None):
+            if (
+                not decision.key_id
+                or not decision.signature.startswith("ed25519=")
+                or (
+                    triad_trust_registry is None
+                    and (
+                        not ed25519_public_keys
+                        or decision.key_id not in ed25519_public_keys
+                    )
+                )
+            ):
                 return EnforcementResult("deny", "permit_verification_key_missing", decision.policy_id, False)
             try:
                 trusted_pdp_key = (
@@ -224,7 +235,7 @@ class PermitVerifier:
                         "pdp", "pdp", decision.key_id, now=now
                     )
                     if triad_trust_registry
-                    else ed25519_public_key
+                    else ed25519_public_keys[decision.key_id]
                 )
                 public_key = Ed25519PublicKey.from_public_bytes(_decode_key(trusted_pdp_key, 32))
                 signature_bytes = _decode_key(decision.signature.removeprefix("ed25519="), 64)
@@ -241,9 +252,12 @@ class PermitVerifier:
                 return EnforcementResult(
                     "deny", "triad_requires_ed25519_permit", decision.policy_id, False
                 )
+            if triad_trust_registry is None:
+                return EnforcementResult(
+                    "deny", "triad_trust_registry_required", decision.policy_id, False
+                )
             if (
                 triad_attestation is None
-                or (not triad_verifier_public_key and triad_trust_registry is None)
                 or not decision.request_id
                 or not decision.request_digest
                 or not decision.policy_version
@@ -254,10 +268,11 @@ class PermitVerifier:
             if (
                 triad_attestation.request_id != decision.request_id
                 or triad_attestation.workload_id != subject
+                or triad_attestation.pdp_decision_id != decision.decision_id
+                or triad_attestation.issued_at < decision.issued_at
                 or triad_attestation.expires_at > decision.expires_at
                 or not verify_attestation(
                     triad_attestation,
-                    verifier_public_key=triad_verifier_public_key,
                     trust_registry=triad_trust_registry,
                     expected_request_id=decision.request_id,
                     expected_workload_id=subject,
