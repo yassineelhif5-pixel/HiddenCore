@@ -17,7 +17,12 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
-from hidden_core.triad import TriadKeyRegistry, VerifierAttestation, verify_attestation
+from hidden_core.triad import (
+    TriadKeyRegistry,
+    TriadVerificationError,
+    VerifierAttestation,
+    verify_attestation,
+)
 
 
 @dataclass(frozen=True)
