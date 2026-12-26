@@ -13,7 +13,7 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
- 
+
 # TLS private material must never enter source control
 certs/
 *.pem
