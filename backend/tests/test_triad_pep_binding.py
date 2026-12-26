@@ -201,3 +201,36 @@ def test_pep_rejects_attestation_for_wrong_workload_or_resource():
     assert result.decision == "deny"
     assert result.reason == "permit_scope_mismatch"
     assert called == []
+
+
+def test_pep_rejects_hmac_permit_when_triad_is_mandatory():
+    permit = sign_decision(
+        secret="legacy-hmac-permit-secret",
+        subject="agent:finance",
+        action="document.read",
+        resource="document:invoice-123",
+        decision="allow",
+        reason="policy matched",
+        policy_id="policy-v1",
+        now=6_000,
+        request_id="nonce-hmac-permit-0001",
+        request_digest="a" * 64,
+        policy_version="policy-v1",
+    )
+    verifier = PermitVerifier(
+        clock=lambda: 6_000,
+        replay_store=MemoryReplayStore(clock=lambda: 6_000),
+    )
+    called = []
+    result = verifier.execute(
+        permit,
+        secret="legacy-hmac-permit-secret",
+        subject="agent:finance",
+        action="document.read",
+        resource="document:invoice-123",
+        operation=lambda: called.append("executed"),
+        require_triad_attestation=True,
+    )
+    assert result.decision == "deny"
+    assert result.reason == "triad_requires_ed25519_permit"
+    assert called == []
