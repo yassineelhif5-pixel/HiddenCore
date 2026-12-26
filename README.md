@@ -100,20 +100,11 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
 HC_API_TOKEN=local-dev-token HC_ADMIN_TOKEN=local-admin-token uvicorn hidden_core.main:app --host 127.0.0.1 --port 8000 --reload
+pytest
 ```
 
 The direct development server does not provide the Caddy TLS/Basic Auth perimeter and must not be exposed to a network.
 
-Local setup:
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
-uvicorn hidden_core.main:app --reload
-pytest
-```
 
 ## Security principles
 
