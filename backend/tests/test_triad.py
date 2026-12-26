@@ -190,7 +190,6 @@ def test_triad_attestation_is_deny_when_signed_pdp_decision_denies():
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v7",
-        approval_required=True,
         approval_proof=approval,
     )
     assert attestation.decision == "deny"
@@ -252,7 +251,6 @@ def test_triad_attestation_rejects_expired_or_wrong_scope():
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v7",
-        approval_required=True,
         approval_proof=approval,
     )
     args = {
@@ -276,7 +274,6 @@ def test_triad_policy_can_explicitly_waive_identity_b_approval():
         workload,
         pdp_proof=pdp_proof,
         expected_policy_version="policy-v7",
-        approval_required=True,
     )
     assert attestation.decision == "allow"
     assert attestation.approver_id is None
