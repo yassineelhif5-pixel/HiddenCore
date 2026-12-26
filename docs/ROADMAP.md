@@ -49,7 +49,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Initial Ed25519 V2 workload request signatures with key IDs and server-side public-key registry.
 - [x] Initial Ed25519-signed decision permits with separate issuer private key and downstream public-key verification primitive.
 - [x] Initial HC-TRIAD A/B Ed25519 proof validation, C-signed short-lived attestation and PEP-side attestation verification primitive.
-- [ ] Separately deployed HC-TRIAD verifier service, mTLS/certificate lifecycle, trusted key-ID registry/rotation and revocation distribution.
+- [x] Initial versioned HC-TRIAD public-key trust snapshot with key validity windows and revocation timestamps.
+- [ ] Separately deployed HC-TRIAD verifier service, mTLS/certificate lifecycle, managed trust administration and distributed revocation.
 - [x] Optional fail-closed binding of HC-TRIAD C attestations to signed Ed25519 PEP permits, including independent verification of the signed PDP decision.
 - [ ] Enable mandatory HC-TRIAD enforcement at real resource and LLM egress boundaries; deploy the independent verifier and trust infrastructure.
 - [ ] Distributed rate limiting and gateway/WAF integration.
