@@ -29,7 +29,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Calibrate weights and thresholds against representative workload baselines.
 - [ ] Versioned policy schema, policy administration and tenant-specific scopes.
 - [ ] Trusted adapter attestations for every risk input.
-- [ ] Human approval workflow and production PEP enforcement for high/critical operations.
+- [x] Initial PEP library: DENY/HOLD do not invoke protected callback; ALLOW invokes after evaluation.
+- [ ] Human approval workflow and production PEP integration at every protected resource and egress boundary.
 
 ## 0.4 — ShieldHiddenCore and API perimeter
 
@@ -40,8 +41,19 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Bounded in-process rate-limit identity state.
 - [x] Security response headers and private static-asset browser caching.
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
-- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
-- [ ] Ed25519 signed request envelopes, nonce/replay protection and independent HC-TRIAD verifier.
+- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (shared Redis store when configured; process-local memory fallback).
+- [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.
+- [x] Optional mTLS gateway validation and per-agent leaf-certificate fingerprint binding (bearer token retained).
+- [ ] Automated certificate issuance/renewal, CA lifecycle and distributed revocation.
+- [x] HMAC-signed request envelopes and timestamp validation.
+- [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
+- [x] Initial Ed25519 V2 workload request signatures with key IDs and server-side public-key registry.
+- [x] Initial Ed25519-signed decision permits with separate issuer private key and downstream public-key verification primitive.
+- [x] Initial HC-TRIAD A/B Ed25519 proof validation, C-signed short-lived attestation and PEP-side attestation verification primitive.
+- [x] Initial versioned HC-TRIAD public-key trust snapshot with key validity windows and revocation timestamps.
+- [ ] Separately deployed HC-TRIAD verifier service, mTLS/certificate lifecycle, managed trust administration and distributed revocation.
+- [x] Optional fail-closed binding of HC-TRIAD C attestations to signed Ed25519 PEP permits, including independent verification of the signed PDP decision.
+- [ ] Enable mandatory HC-TRIAD enforcement at real resource and LLM egress boundaries; deploy the independent verifier and trust infrastructure.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
@@ -54,7 +66,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] HC-MCP: optional stdio tools for risk, telemetry, recommendations and alerts.
 - [ ] Durable alert outbox, retries, dead-letter queue and background delivery worker.
 - [ ] Real read-only source connectors and per-source workload identity.
-- [ ] Durable Redis/TLS and managed secret-store integration.
+- [ ] Production Redis/TLS HA, monitoring and managed secret-store integration.
 - [ ] Full integration tests against controlled provider and database test environments.
 
 ## 0.6 — HC-RESILIENCE and HC-FREEPOOL
