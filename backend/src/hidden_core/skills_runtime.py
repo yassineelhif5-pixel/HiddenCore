@@ -171,7 +171,12 @@ def preflight_switch(
         {"name": "resilience_health", "passed": health_ready, "detail": health or "no recent health samples"},
         {"name": "provider_adapter", "passed": adapter_available, "detail": "live provider adapter is not implemented"},
     ]
-    preflight_passed = all(item["passed"] for item in checks)
+    preflight_passed = all(
+        item["passed"] for item in checks if item["name"] != "provider_adapter"
+    )
+    execution_blockers = (
+        [] if adapter_available else ["provider_adapter_not_implemented"]
+    )
     return {
         "preflight_id": str(uuid4()),
         "skill": "switch",
@@ -187,7 +192,8 @@ def preflight_switch(
         "resilience": health or {"status": "not_observed"},
         "checks": checks,
         "preflight_passed": preflight_passed,
-        "ready_for_execution": False,
+        "ready_for_execution": preflight_passed and adapter_available,
+        "execution_blockers": execution_blockers,
         "recommendation": (
             "switch_candidate" if preflight_passed else
             "hold" if enforcement.decision == "hold"
