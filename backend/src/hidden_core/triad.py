@@ -330,6 +330,8 @@ def verify_attestation(
     expected_action: str,
     expected_resource: str,
     expected_policy_version: str,
+    expected_request_id: str | None = None,
+    expected_workload_id: str | None = None,
     clock=None,
 ) -> bool:
     """PEP-side C attestation verification; returns False for every invalid condition."""
