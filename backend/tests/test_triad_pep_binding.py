@@ -86,6 +86,7 @@ def _triad_permit_bundle(now=5_000):
         request_id=request_id,
         request_digest=digest,
         policy_version="policy-v9",
+        approval_required=True,
     )
     pdp_proof = PDPDecisionProof(**permit.__dict__)
     triad = HCTriadVerifier(
