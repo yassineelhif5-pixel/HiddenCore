@@ -270,8 +270,15 @@ def authorize_protected_operation(
         raise HTTPException(status_code=422, detail="Risk metadata must match the authenticated operation")
 
     signing_key = os.getenv("HC_PEP_SIGNING_KEY", "")
-    if len(signing_key.encode()) < 32:
+    decision_algorithm = os.getenv("HC_PEP_DECISION_ALGORITHM", "hmac-sha256").strip().lower()
+    decision_private_key = os.getenv("HC_PEP_ED25519_PRIVATE_KEY", "").strip()
+    decision_key_id = os.getenv("HC_PEP_ED25519_KEY_ID", "").strip()
+    if decision_algorithm == "hmac-sha256" and len(signing_key.encode()) < 32:
         raise HTTPException(status_code=503, detail="HC_PEP_SIGNING_KEY must be configured with at least 32 bytes")
+    if decision_algorithm == "ed25519" and (not decision_private_key or not decision_key_id):
+        raise HTTPException(status_code=503, detail="Ed25519 decision private key and key ID must be configured")
+    if decision_algorithm not in {"hmac-sha256", "ed25519"}:
+        raise HTTPException(status_code=503, detail="Unsupported PEP decision signature algorithm")
     payload = request.model_dump(mode="json")
     try:
         if x_hc_signature_algorithm == "hmac-sha256":
@@ -315,16 +322,22 @@ def authorize_protected_operation(
         context=request.context,
         risk=request.risk,
     )
-    permit = sign_decision(
-        secret=signing_key,
-        subject=request.subject,
-        action=request.action,
-        resource=request.resource,
-        decision=result.decision,
-        reason=result.reason,
-        policy_id=result.policy_id,
-        ttl_seconds=15,
-    )
+    try:
+        permit = sign_decision(
+            secret=signing_key if decision_algorithm == "hmac-sha256" else None,
+            subject=request.subject,
+            action=request.action,
+            resource=request.resource,
+            decision=result.decision,
+            reason=result.reason,
+            policy_id=result.policy_id,
+            ttl_seconds=15,
+            algorithm=decision_algorithm,
+            ed25519_private_key=decision_private_key or None,
+            key_id=decision_key_id or None,
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="PEP decision signing configuration is invalid") from exc
     audit_chain.append(
         subject=request.subject,
         action=request.action,
