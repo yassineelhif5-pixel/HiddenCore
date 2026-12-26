@@ -1,6 +1,6 @@
-# Implementation status: DESIGN SPECIFICATION ONLY
+# Implementation status: INITIAL CRYPTOGRAPHIC LIBRARY ONLY
 
-The identities, signatures, independent verifier, replay store and PEP described below are target architecture. They are **not implemented** in the current HIDDEN CORE prototype. Do not interpret this document as evidence that HC-TRIAD is active or that the current API enforces its protocol.
+`backend/src/hidden_core/triad.py` now provides initial Ed25519 proof verification for Identity A (workload) and Identity B (approval), policy-version and optional previous-chain-hash checks, atomic nonce consumption through the replay-store abstraction, and a short-lived Identity C signed attestation with a PEP-side verification helper. This is a library primitive with unit tests, not a deployed independent verifier service. The current API does not enforce HC-TRIAD. mTLS, certificate validation/revocation, OIDC/WebAuthn approval sessions, trusted key registry/rotation, KMS/HSM integration, durable chain state and end-to-end PEP integration remain unimplemented.
 
 # HC-TRIAD: Three-Identity Security Protocol
 
