@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from statistics import median
 from threading import RLock
-from typing import Literal
+from typing import Callable, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -44,10 +44,12 @@ class ResilienceEngine:
 
     def __init__(self, min_samples: int = 12, window_size: int = 240,
                  cooldown_seconds: int = 30, recovery_successes: int = 3,
-                 max_entities: int = 5000):
+                 max_entities: int = 5000,
+                 clock: Callable[[], datetime] | None = None):
         self.window_size = max(30, window_size)
         self.min_samples = min(self.window_size, max(6, min_samples))
         self.max_entities = max(100, max_entities)
+        self.clock = clock or (lambda: datetime.now(UTC))
         self.cooldown = timedelta(seconds=max(5, cooldown_seconds))
         self.recovery_successes = max(2, recovery_successes)
         self._states: dict[tuple[str, str], EntityWindow] = {}
@@ -62,7 +64,8 @@ class ResilienceEngine:
         return median([abs(value - center) for value in values]) if values else 0.0
 
     def observe(self, observation: RuntimeObservation) -> dict[str, object]:
-        now = observation.timestamp or datetime.now(UTC)
+        # Circuit-breaker timing uses server receive time, never caller-supplied timestamps.
+        now = self.clock()
         if now.tzinfo is None:
             now = now.replace(tzinfo=UTC)
         key = (observation.entity_type, observation.entity_id)
