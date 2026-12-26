@@ -50,8 +50,9 @@ class WorkloadAuthenticator:
         payload: Mapping[str, Any],
     ) -> bytes:
         body_hash = hashlib.sha256(canonical_json(payload)).hexdigest()
-        return "\n".join(
-            ("HC-WORKLOAD-V1", agent_id, method.upper(), path, timestamp, nonce, body_hash)
+        return (
+            f"HC-WORKLOAD-V1\n{agent_id}\n{method.upper()}\n"
+            f"{path}\n{timestamp}\n{nonce}\n{body_hash}"
         ).encode()
 
     @classmethod
