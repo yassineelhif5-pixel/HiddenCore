@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
+from hidden_core.triad import VerifierAttestation, verify_attestation
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,9 @@ class SignedDecision:
     signature: str
     signature_algorithm: str = "hmac-sha256"
     key_id: str | None = None
+    request_id: str | None = None
+    request_digest: str | None = None
+    policy_version: str | None = None
 
 
 def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
@@ -53,6 +57,9 @@ def _decision_payload(decision: SignedDecision) -> dict[str, Any]:
         "expires_at": decision.expires_at,
         "signature_algorithm": decision.signature_algorithm,
         "key_id": decision.key_id,
+        "request_id": decision.request_id,
+        "request_digest": decision.request_digest,
+        "policy_version": decision.policy_version,
     }
 
 
@@ -81,6 +88,9 @@ def sign_decision(
     algorithm: str = "hmac-sha256",
     ed25519_private_key: str | None = None,
     key_id: str | None = None,
+    request_id: str | None = None,
+    request_digest: str | None = None,
+    policy_version: str | None = None,
 ) -> SignedDecision:
     issued_at = int(time.time()) if now is None else now
     unsigned = SignedDecision(
@@ -88,6 +98,7 @@ def sign_decision(
         decision=decision, reason=reason, policy_id=policy_id, issued_at=issued_at,
         expires_at=issued_at + max(1, min(30, ttl_seconds)), signature="",
         signature_algorithm=algorithm, key_id=key_id,
+        request_id=request_id, request_digest=request_digest, policy_version=policy_version,
     )
     raw = json.dumps(_decision_payload(unsigned), sort_keys=True, separators=(",", ":")).encode()
     if algorithm == "hmac-sha256":
@@ -171,6 +182,9 @@ class PermitVerifier:
         self, decision: SignedDecision, *, secret: str | None, subject: str, action: str,
         resource: str, operation: Callable[[], Any],
         ed25519_public_key: str | None = None,
+        triad_attestation: VerifierAttestation | None = None,
+        triad_verifier_public_key: str | None = None,
+        require_triad_attestation: bool = False,
     ) -> EnforcementResult:
         if decision.decision != "allow":
             return EnforcementResult(decision.decision, decision.reason, decision.policy_id, False)
@@ -202,6 +216,36 @@ class PermitVerifier:
             return EnforcementResult("deny", "permit_signature_algorithm_unsupported", decision.policy_id, False)
         if not valid_signature:
             return EnforcementResult("deny", "permit_signature_invalid", decision.policy_id, False)
+        if require_triad_attestation:
+            if (
+                triad_attestation is None
+                or not triad_verifier_public_key
+                or not decision.request_id
+                or not decision.request_digest
+                or not decision.policy_version
+            ):
+                return EnforcementResult(
+                    "deny", "triad_attestation_required", decision.policy_id, False
+                )
+            if (
+                triad_attestation.request_id != decision.request_id
+                or triad_attestation.workload_id != subject
+                or triad_attestation.expires_at > decision.expires_at
+                or not verify_attestation(
+                    triad_attestation,
+                    verifier_public_key=triad_verifier_public_key,
+                    expected_request_id=decision.request_id,
+                    expected_workload_id=subject,
+                    expected_request_digest=decision.request_digest,
+                    expected_action=action,
+                    expected_resource=resource,
+                    expected_policy_version=decision.policy_version,
+                    clock=self.clock,
+                )
+            ):
+                return EnforcementResult(
+                    "deny", "triad_attestation_invalid_or_mismatched", decision.policy_id, False
+                )
         try:
             accepted = self.replay_store.consume_once(
                 f"permit:{decision.decision_id}", max(1, decision.expires_at - now)
