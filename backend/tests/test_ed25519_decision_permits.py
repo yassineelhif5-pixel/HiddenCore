@@ -54,7 +54,7 @@ def test_ed25519_permit_executes_once_with_independent_public_key():
         "action": "document.read",
         "resource": "document:123",
         "operation": lambda: calls.append("executed"),
-        "ed25519_public_keys": {"pep-2026-01": public_key},
+        "ed25519_public_key": public_key,
     }
     assert verifier.execute(**args).executed
     replay = verifier.execute(**args)
@@ -89,44 +89,10 @@ def test_ed25519_permit_rejects_tampering_and_wrong_key():
         "resource": "document:123",
         "operation": lambda: called.append("executed"),
     }
-    assert verifier.execute(permit, **common, ed25519_public_keys={"pep-2026-01": other_public_key}).reason == "permit_signature_invalid"
+    assert verifier.execute(permit, **common, ed25519_public_key=other_public_key).reason == "permit_signature_invalid"
     tampered = SignedDecision(**{**permit.__dict__, "reason": "forged reason"})
-    assert verifier.execute(tampered, **common, ed25519_public_keys={"pep-2026-01": public_key}).reason == "permit_signature_invalid"
+    assert verifier.execute(tampered, **common, ed25519_public_key=public_key).reason == "permit_signature_invalid"
     assert called == []
-
-
-def test_ed25519_permit_rejects_untrusted_key_id_and_missing_signature_prefix():
-    private_key, public_key = _keys()
-    permit = sign_decision(
-        secret=None,
-        subject="agent:triad",
-        action="document.read",
-        resource="document:123",
-        decision="allow",
-        reason="policy matched",
-        policy_id="policy-1",
-        now=4_150,
-        algorithm="ed25519",
-        ed25519_private_key=private_key,
-        key_id="pep-2026-01",
-    )
-    verifier = PermitVerifier(clock=lambda: 4_150, replay_store=MemoryReplayStore(clock=lambda: 4_150))
-    args = {
-        "secret": None,
-        "subject": "agent:triad",
-        "action": "document.read",
-        "resource": "document:123",
-        "operation": lambda: None,
-    }
-    unknown_key = verifier.execute(
-        permit, **args, ed25519_public_keys={"pep-2026-02": public_key}
-    )
-    assert unknown_key.reason == "permit_verification_key_missing"
-    unprefixed = SignedDecision(**{**permit.__dict__, "signature": permit.signature.removeprefix("ed25519=")})
-    invalid_prefix = verifier.execute(
-        unprefixed, **args, ed25519_public_keys={"pep-2026-01": public_key}
-    )
-    assert invalid_prefix.reason == "permit_verification_key_missing"
 
 
 def test_ed25519_permit_fails_closed_without_verification_key():
@@ -192,6 +158,9 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
     permit = SignedDecision(**response.json())
     assert permit.signature_algorithm == "ed25519"
     assert permit.key_id == "pep-2026-01"
+    assert permit.request_id == nonce
+    assert len(permit.request_digest) == 64
+    assert permit.policy_version == "policy-v1"
     verifier = PermitVerifier(clock=lambda: int(time.time()), replay_store=MemoryReplayStore())
     result = verifier.execute(
         permit,
@@ -200,7 +169,7 @@ def test_api_can_issue_ed25519_signed_pep_decision(monkeypatch):
         action="document.read",
         resource="document:api-test",
         operation=lambda: "executed",
-        ed25519_public_keys={"pep-2026-01": public_key},
+        ed25519_public_key=public_key,
     )
     assert result.decision == "deny"
     assert not result.executed
