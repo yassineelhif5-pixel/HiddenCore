@@ -29,7 +29,8 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Calibrate weights and thresholds against representative workload baselines.
 - [ ] Versioned policy schema, policy administration and tenant-specific scopes.
 - [ ] Trusted adapter attestations for every risk input.
-- [x] Initial PEP library: DENY/HOLD do not invoke protected callback; ALLOW invokes after evaluation.\n- [ ] Human approval workflow and production PEP integration at every protected resource and egress boundary.
+- [x] Initial PEP library: DENY/HOLD do not invoke protected callback; ALLOW invokes after evaluation.
+- [ ] Human approval workflow and production PEP integration at every protected resource and egress boundary.
 
 ## 0.4 — ShieldHiddenCore and API perimeter
 
@@ -40,8 +41,12 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Bounded in-process rate-limit identity state.
 - [x] Security response headers and private static-asset browser caching.
 - [ ] OIDC/MFA, per-user RBAC and tenant isolation.
-- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (single process only).\n- [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.\n- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
-- [x] HMAC-signed request envelopes, timestamp validation and in-process nonce/replay protection.\n- [ ] Ed25519 signed request envelopes, distributed replay protection and independent HC-TRIAD verifier.
+- [x] Initial HMAC-signed workload request identity, timestamp checks and per-agent nonce replay rejection (shared Redis store when configured; process-local memory fallback).
+- [x] Short-lived, exact-scope signed permits and reusable PEP callback enforcement.
+- [ ] mTLS workload identity, certificate lifecycle automation and revocation.
+- [x] HMAC-signed request envelopes and timestamp validation.
+- [x] Shared atomic replay-store abstraction; Redis SET NX EX for cross-worker nonce and permit consumption when HC_REDIS_URL is configured.
+- [ ] Ed25519 signed request envelopes and independent HC-TRIAD verifier.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
 
@@ -54,7 +59,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] HC-MCP: optional stdio tools for risk, telemetry, recommendations and alerts.
 - [ ] Durable alert outbox, retries, dead-letter queue and background delivery worker.
 - [ ] Real read-only source connectors and per-source workload identity.
-- [ ] Durable Redis/TLS and managed secret-store integration.
+- [ ] Production Redis/TLS HA, monitoring and managed secret-store integration.
 - [ ] Full integration tests against controlled provider and database test environments.
 
 ## 0.6 — HC-RESILIENCE and HC-FREEPOOL

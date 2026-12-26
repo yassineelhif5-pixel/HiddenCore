@@ -72,7 +72,7 @@ Telemetry and risk history are currently process-local and lost on restart. All 
 | HC-Trace | Runtime telemetry and audit | Initial implementation |
 | HC-Control Center | Security and risk dashboard | Prototype |
 | ShieldHiddenCore | Agent allowlist, quarantine, transport limits and security headers | Prototype |
-| HC-WORKLOAD / HC-PEP | HMAC-signed workload requests, replay checks, scoped permits and executable PEP primitives | Initial implementation |
+| HC-WORKLOAD / HC-PEP | HMAC-signed workload requests, shared replay-store abstraction, scoped permits and executable PEP primitives | Initial implementation |
 | HC-RESILIENCE | Runtime degradation and circuit-breaker recommendations | Prototype |
 | HC-ALERT / HC-DATA | Alert delivery and technical metadata registry | Prototype |
 | HC-OPTIMIZER / HC-FREEPOOL | Cost recommendations and public free-model discovery | Prototype |
@@ -129,7 +129,7 @@ The target API security model is not "encrypted strings only": the design target
 
 Deployment details, network boundaries, read-only roles, cloud topology, API cryptography, and production readiness requirements are documented in [Deployment Security Model](docs/DEPLOYMENT_SECURITY_MODEL.md). The three-identity protocol is described in [HC-TRIAD](docs/HC_TRIAD_SECURITY_PROTOCOL.md).
 
-**Current prototype warning:** histories and replay/permit stores are process-local. HMAC workload authentication and reusable PEP primitives now exist, but mTLS workload identity, Ed25519 envelopes, OIDC/MFA, distributed replay protection and production-wide PEP integration remain incomplete. The Docker Compose gateway adds HTTPS and Basic Authentication, but this does not replace per-user identity or workload authentication. Do not expose the API container directly to the public internet.
+**Current prototype warning:** telemetry and risk histories remain process-local. HMAC workload authentication and reusable PEP primitives exist; replay protection is cross-worker/cross-replica only when every instance is configured with the same TLS-protected `HC_REDIS_URL`. Without it, the bounded in-memory replay store is process-local and suitable only for development or a single process. Redis HA/monitoring, mTLS workload identity, Ed25519 envelopes, OIDC/MFA and production-wide PEP integration remain incomplete. The Docker Compose gateway adds HTTPS and Basic Authentication, but this does not replace per-user identity or workload authentication. Do not expose the API container directly to the public internet.
 
 
 ## Extended modules
@@ -195,7 +195,7 @@ The `POST /v1/pep/authorize` endpoint accepts only provisioned agent requests ca
 
 For local integrations, use `PolicyEnforcementPoint.execute()` to ensure the protected callback is never invoked for DENY or HOLD. High-impact actions (delete, purge, export, permission, credential, secret, publish, share) are held when risk metadata is missing. For remote integrations, validate the signed response with `PermitVerifier.execute()` immediately before the protected side effect. Do not treat the authorization endpoint alone as enforcement: every protected operation must pass through a PEP at its execution boundary.
 
-The current HMAC scheme is a first implementation, not mTLS or Ed25519. Replay and permit-consumption state is in-process only and is not safe for multi-worker/multi-replica production deployments. See [P0 workload identity and PEP](docs/P0_WORKLOAD_IDENTITY_PEP.md).
+The current HMAC scheme is a first implementation, not mTLS or Ed25519. Replay and permit consumption use a shared atomic store when `HC_REDIS_URL` is configured; Redis `SET NX EX` provides one-time consumption across workers and replicas. Configure the same TLS-protected Redis endpoint on every replica. If Redis is unavailable, authentication and permit verification fail closed. Without `HC_REDIS_URL`, the in-memory fallback is process-local and not safe for multi-worker/multi-replica deployments. See [P0 workload identity and PEP](docs/P0_WORKLOAD_IDENTITY_PEP.md).
 
 ## ShieldHiddenCore — application and agent protection
 
@@ -209,7 +209,7 @@ HC_AGENT_TOKENS={"agent-finance":"replace-with-a-long-random-secret","agent-supp
 
 Agent requests must send both headers: `X-HC-Agent-ID: agent-finance` and `Authorization: Bearer <that-agent-token>`. Unprovisioned IDs or invalid per-agent tokens receive HTTP 403. Requests without `X-HC-Agent-ID` continue to use the separate `HC_API_TOKEN` / `HC_ADMIN_TOKEN` controls. Do not reuse one token across agents. Rotate credentials by changing the server-side mapping and restarting the service. The administrator can inspect non-secret Shield status at `/v1/admin/shield` and in the Administration page.
 
-ShieldHiddenCore evaluates transport metadata only. It does not inspect prompts, documents, RAG context, database records, business payloads, or cookie values. Rate limiting is currently in-process and therefore not shared across multiple workers or replicas; use a shared gateway/WAF or distributed limiter before scaling horizontally. The 120/60 default is a baseline to tune against measured workload. This module is an additional application guard, not a replacement for TLS, the authenticated gateway, upstream WAF, identity provider, or a trusted PEP at protected resource boundaries.
+ShieldHiddenCore evaluates transport metadata only. It does not inspect prompts, documents, RAG context, database records, business payloads, or cookie values. Rate limiting is currently in-process and therefore not shared across multiple workers or replicas; use a shared gateway/WAF or distributed limiter before scaling horizontally. Workload nonce and PEP permit replay protection are separate and use the shared Redis replay store when configured. The 120/60 default is a baseline to tune against measured workload. This module is an additional application guard, not a replacement for TLS, the authenticated gateway, upstream WAF, identity provider, or a trusted PEP at protected resource boundaries.
 
 
 Browser API/admin tokens are now kept in page memory only, not in `localStorage` or `sessionStorage`; refreshing the page requires signing in again. This reduces persistence and exposure to browser storage inspection, but does not neutralize same-origin XSS. Keep the TLS gateway, browser patching and strict deployment hygiene in place.
