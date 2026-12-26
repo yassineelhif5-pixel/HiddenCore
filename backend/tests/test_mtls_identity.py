@@ -76,6 +76,14 @@ def test_mtls_registry_fails_closed_when_malformed(monkeypatch):
         ShieldHiddenCore.validate_agent(AGENT, f"Bearer {TOKEN}", FINGERPRINT)
 
 
+def test_mtls_registry_rejects_wrong_top_level_type(monkeypatch):
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({AGENT: TOKEN}))
+    monkeypatch.setenv("HC_MTLS_REQUIRED", "true")
+    monkeypatch.setenv("HC_MTLS_AGENT_CERTS", "[]")
+    with pytest.raises(TypeError, match="HC_MTLS_AGENT_CERTS"):
+        ShieldHiddenCore.validate_agent(AGENT, f"Bearer {TOKEN}", FINGERPRINT)
+
+
 def test_mtls_rejects_invalid_fingerprint_registry_entry(monkeypatch):
     _configure(monkeypatch, fingerprints=["not-a-sha256-fingerprint"])
     with pytest.raises(RuntimeError, match="invalid SHA-256"):
