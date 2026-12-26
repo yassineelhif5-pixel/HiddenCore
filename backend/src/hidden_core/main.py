@@ -9,6 +9,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from dataclasses import asdict
 
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
@@ -19,6 +21,9 @@ from hidden_core.optimizer import OptimizationRequest, recommend
 from hidden_core.models import EvaluationRequest, EvaluationResult
 from hidden_core.policy import PolicyEngine
 from hidden_core.risk import RiskAssessmentRequest, risk_engine, risk_store
+from hidden_core.pep import PolicyEnforcementPoint, sign_decision
+from hidden_core.workload_auth import workload_authenticator
+from hidden_core.shield import _agent_credentials
 from hidden_core.telemetry import TelemetryEventIn, telemetry_store
 from hidden_core.freepool import free_pool, refresh_loop
 from hidden_core.shield import ShieldHiddenCore, ShieldMiddleware
@@ -49,6 +54,16 @@ policy_engine = PolicyEngine()
 audit_chain = AuditChain()
 shared_cache = build_cache()
 shield_core = ShieldHiddenCore()
+pep_engine = PolicyEnforcementPoint(policy_engine, risk_engine)
+
+
+class PEPAuthorizationRequest(BaseModel):
+    subject: str = Field(min_length=1, max_length=200)
+    action: str = Field(min_length=1, max_length=200)
+    resource: str = Field(min_length=1, max_length=500)
+    context: dict[str, str | int | float | bool | None] = Field(default_factory=dict, max_length=7)
+    risk: RiskAssessmentRequest | None = None
+
 
 
 def _resolve_env_secret(reference: str | None) -> str | None:
@@ -234,6 +249,64 @@ def put_admin_settings(
         return admin_settings_store.update(settings).model_dump(mode="json")
     except (OSError, RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=f"Runtime configuration could not be applied: {exc}") from exc
+
+
+@app.post("/v1/pep/authorize")
+def authorize_protected_operation(
+    request: PEPAuthorizationRequest,
+    x_hc_agent_id: str = Header(),
+    x_hc_timestamp: str = Header(),
+    x_hc_nonce: str = Header(),
+    x_hc_signature: str = Header(),
+) -> dict[str, object]:
+    """Return a short-lived signed policy decision for a downstream PEP."""
+    if request.subject != x_hc_agent_id:
+        raise HTTPException(status_code=403, detail="Workload subject does not match authenticated agent")
+    if request.risk is not None and (
+        request.risk.agent_id != x_hc_agent_id
+        or request.risk.action != request.action
+        or request.risk.resource != request.resource
+    ):
+        raise HTTPException(status_code=422, detail="Risk metadata must match the authenticated operation")
+
+    payload = request.model_dump(mode="json")
+    valid, reason = workload_authenticator.verify(
+        agent_id=x_hc_agent_id,
+        method="POST",
+        path="/v1/pep/authorize",
+        timestamp=x_hc_timestamp,
+        nonce=x_hc_nonce,
+        signature=x_hc_signature,
+        payload=payload,
+    )
+    if not valid:
+        raise HTTPException(status_code=401, detail=reason)
+
+    result = pep_engine.evaluate(
+        subject=request.subject,
+        action=request.action,
+        resource=request.resource,
+        context=request.context,
+        risk=request.risk,
+    )
+    secret = _agent_credentials()[x_hc_agent_id]
+    permit = sign_decision(
+        secret=secret,
+        subject=request.subject,
+        action=request.action,
+        resource=request.resource,
+        decision=result.decision,
+        reason=result.reason,
+        policy_id=result.policy_id,
+        ttl_seconds=15,
+    )
+    audit_chain.append(
+        subject=request.subject,
+        action=request.action,
+        resource=request.resource,
+        decision=result.decision,
+    )
+    return asdict(permit)
 
 
 @app.post("/v1/policies/evaluate", response_model=EvaluationResult)
