@@ -83,6 +83,7 @@ class PDPDecisionProof:
     policy_version: str
     signature: str
     approval_waived: bool = False
+    approval_required: bool = False
 
 
 @dataclass(frozen=True)
@@ -171,6 +172,7 @@ def pdp_decision_payload(proof: PDPDecisionProof) -> dict[str, Any]:
         "request_digest": proof.request_digest,
         "policy_version": proof.policy_version,
         "approval_waived": proof.approval_waived,
+        "approval_required": proof.approval_required,
     }
 
 
@@ -274,7 +276,6 @@ class HCTriadVerifier:
         *,
         pdp_proof: PDPDecisionProof,
         expected_policy_version: str,
-        approval_required: bool,
         approval_proof: ApprovalProof | None = None,
         expected_previous_chain_hash: str | None = None,
     ) -> VerifierAttestation:
@@ -336,7 +337,11 @@ class HCTriadVerifier:
         )
 
         approver_id: str | None = None
-        if approval_required and not decision_proof.approval_waived and approval_proof is None:
+        if (
+            decision_proof.approval_required
+            and not decision_proof.approval_waived
+            and approval_proof is None
+        ):
             raise TriadVerificationError("approval_required")
         if approval_proof is not None:
             approval = approval_proof
