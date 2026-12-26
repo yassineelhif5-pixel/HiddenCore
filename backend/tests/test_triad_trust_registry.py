@@ -206,3 +206,15 @@ def test_triad_verifier_and_pep_can_resolve_all_keys_from_registry():
         expected_pdp_decision_id=pdp.decision_id,
         clock=lambda: 10_001,
     )
+
+
+def test_registry_can_be_loaded_from_environment(monkeypatch):
+    _, public_key = _key_pair()
+    monkeypatch.setenv(
+        "HC_TRIAD_TRUST_REGISTRY",
+        _registry_json(public_key, not_before=100, not_after=200),
+    )
+    registry = TriadKeyRegistry.from_env()
+    assert registry.resolve(
+        "workload", "agent:finance", "workload-01", now=150
+    ) == public_key
