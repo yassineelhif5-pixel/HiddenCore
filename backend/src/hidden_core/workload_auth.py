@@ -14,7 +14,7 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
-from hidden_core.replay_store import ReplayStore, build_replay_store
+from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.shield import _agent_credentials
 
 _NONCE_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
@@ -94,7 +94,7 @@ class WorkloadAuthenticator:
             accepted = self.replay_store.consume_once(
                 f"workload:{agent_id}:{nonce}", self.nonce_ttl_seconds
             )
-        except Exception:
+        except ReplayStoreUnavailable:
             return False, "replay_store_unavailable"
         if not accepted:
             return False, "request_replay_detected"
