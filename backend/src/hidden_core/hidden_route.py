@@ -6,7 +6,6 @@ at the downstream PEP.
 """
 from __future__ import annotations
 
-import json
 import os
 import tempfile
 import threading
@@ -202,11 +201,7 @@ class HiddenRouteEngine:
         )
 
         anomaly = signal.event_type != "normal"
-        selected_action = (
-            matched.route_action if matched else
-            "verify_with_hidden_core" if anomaly else
-            "verify_with_hidden_core"
-        )
+        selected_action = matched.route_action if matched else "verify_with_hidden_core"
         reason = "Matched user-defined route rule" if matched else (
             "Anomaly detected; default route sends the operation through HIDDEN CORE"
             if anomaly else "Default route verifies the operation through HIDDEN CORE"
