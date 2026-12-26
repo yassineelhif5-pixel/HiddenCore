@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from hidden_core.policy import PolicyEngine
 from hidden_core.replay_store import ReplayStore, ReplayStoreUnavailable, build_replay_store
 from hidden_core.risk import RiskAssessmentRequest, RiskEngine
-from hidden_core.triad import VerifierAttestation, verify_attestation
+from hidden_core.triad import TriadKeyRegistry, VerifierAttestation, verify_attestation
 
 
 @dataclass(frozen=True)
@@ -191,6 +191,7 @@ class PermitVerifier:
         ed25519_public_key: str | None = None,
         triad_attestation: VerifierAttestation | None = None,
         triad_verifier_public_key: str | None = None,
+        triad_trust_registry: TriadKeyRegistry | None = None,
         require_triad_attestation: bool = False,
     ) -> EnforcementResult:
         if decision.decision != "allow":
@@ -230,7 +231,7 @@ class PermitVerifier:
                 )
             if (
                 triad_attestation is None
-                or not triad_verifier_public_key
+                or (not triad_verifier_public_key and triad_trust_registry is None)
                 or not decision.request_id
                 or not decision.request_digest
                 or not decision.policy_version
@@ -245,6 +246,7 @@ class PermitVerifier:
                 or not verify_attestation(
                     triad_attestation,
                     verifier_public_key=triad_verifier_public_key,
+                    trust_registry=triad_trust_registry,
                     expected_request_id=decision.request_id,
                     expected_workload_id=subject,
                     expected_pdp_decision_id=decision.decision_id,
