@@ -144,7 +144,8 @@ class RouteObservationMiddleware(BaseHTTPMiddleware):
                 latency_ms=elapsed_ms,
             )
             if any(
-                hidden_route_engine._matches(rule, latency_signal)
+                rule.trigger == "latency"
+                and hidden_route_engine._matches(rule, latency_signal)
                 for rule in route_rule_store.get().rules
             ):
                 event_type = "latency"
