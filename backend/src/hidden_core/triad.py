@@ -121,7 +121,7 @@ def _decode_key(encoded: str, expected_length: int) -> bytes:
 class TriadKeyRegistry:
     """Versioned public-key trust snapshot with explicit validity and revocation windows."""
 
-    IDENTITY_TYPES = {"workload", "approval", "pdp", "verifier"}
+    IDENTITY_TYPES = frozenset({"workload", "approval", "pdp", "verifier"})
 
     def __init__(self, entries: Mapping[tuple[str, str, str], Mapping[str, Any]]) -> None:
         self._entries: dict[tuple[str, str, str], dict[str, Any]] = {}
@@ -181,7 +181,7 @@ class TriadKeyRegistry:
         return cls(entries)
 
     @classmethod
-    def from_env(cls, variable: str = "HC_TRIAD_TRUST_REGISTRY") -> "TriadKeyRegistry":
+    def from_env(cls, variable: str = "HC_TRIAD_TRUST_REGISTRY") -> TriadKeyRegistry:
         raw = os.getenv(variable, "").strip()
         if not raw:
             raise ValueError(f"{variable} is not configured")
