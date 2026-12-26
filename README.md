@@ -71,8 +71,12 @@ Telemetry and risk history are currently process-local and lost on restart. All 
 | HC-Risk | Explainable risk scoring | Initial implementation |
 | HC-Trace | Runtime telemetry and audit | Initial implementation |
 | HC-Control Center | Security and risk dashboard | Prototype |
-| HC-AI / HC-Shield | Agent and document controls | Planned |
-| HC-Integrity / HC-Recovery | Runtime integrity and recovery | Planned |
+| ShieldHiddenCore | Agent allowlist, quarantine, transport limits and security headers | Prototype |
+| HC-RESILIENCE | Runtime degradation and circuit-breaker recommendations | Prototype |
+| HC-ALERT / HC-DATA | Alert delivery and technical metadata registry | Prototype |
+| HC-OPTIMIZER / HC-FREEPOOL | Cost recommendations and public free-model discovery | Prototype |
+| HC-MCP | Optional stdio tools for trusted agent hosts | Prototype |
+| HC-INTEGRITY / HC-RECOVERY / HC-TRIAD | Integrity, recovery and three-identity protocol | Design / planned |
 
 ## Quick start
 
@@ -188,14 +192,14 @@ docker run --rm caddy:2.10-alpine caddy hash-password --plaintext 'USE-A-LONG-UN
 docker compose up --build -d
 ```
 
-Open `https://<HC_PUBLIC_HOST>:8443/`. The Caddy authentication prompt is the outer access layer; the administration page and API retain their own token checks. There is deliberately no HTTP listener or automatic self-signed certificate fallback. If the certificate/key, DNS name, or gateway credentials are missing or invalid, the secure gateway does not start. Configure firewall rules to allow only the intended clients to reach TCP/8443. Certificate renewal and replacement are an operator/CA responsibility; reload or recreate the gateway after replacing the mounted files.
+Open `https://<HC_PUBLIC_HOST>:8443/`. The gateway enforces a 10 MB maximum request body and the Caddy authentication prompt is the outer access layer; the administration page and API retain their own token checks. There is deliberately no HTTP listener or automatic self-signed certificate fallback. If the certificate/key, DNS name, or gateway credentials are missing or invalid, the secure gateway does not start. Configure firewall rules to allow only the intended clients to reach TCP/8443. Certificate renewal and replacement are an operator/CA responsibility; reload or recreate the gateway after replacing the mounted files.
 
 For production, prefer an enterprise identity-aware access gateway or OIDC/MFA integration in front of HIDDEN CORE. Caddy Basic Authentication is an initial authenticated perimeter, not a substitute for centralized identity lifecycle, MFA, per-user roles, or audit attribution. Do not expose the FastAPI container directly.
 
 
 ## ShieldHiddenCore — application and agent protection
 
-ShieldHiddenCore is an HTTP perimeter guard activated on the FastAPI application. It rejects suspicious traversal and common scanner paths, rejects unsupported HTTP methods, applies a sliding-window request limit (120 requests per 60 seconds per approved agent identity; other traffic is keyed by the immediate peer address (behind the single Caddy gateway this is a shared gateway bucket)), validates explicitly identified agents against unique server-side credentials, and adds browser security headers. Any application cookie emitted in the future is hardened with Secure, HttpOnly and SameSite=Strict attributes. API responses are marked no-store.
+ShieldHiddenCore is an HTTP perimeter guard activated on the FastAPI application. It rejects suspicious traversal and common scanner paths, rejects unsupported HTTP methods, applies a 10 MB request-body cap at the Caddy gateway and a sliding-window request limit (120 requests per 60 seconds per approved agent identity; other traffic is keyed by the immediate peer address (behind the single Caddy gateway this is a shared gateway bucket)), validates explicitly identified agents against unique server-side credentials, and adds browser security headers. Any application cookie emitted in the future is hardened with Secure, HttpOnly and SameSite=Strict attributes. API responses are marked no-store.
 
 Provision agent credentials in the server environment using `HC_AGENT_TOKENS` as a JSON object mapping agent IDs to independent long random tokens. Example local `.env` value (replace with unique secrets):
 
