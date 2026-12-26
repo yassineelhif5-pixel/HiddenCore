@@ -253,3 +253,21 @@ def test_workload_authentication_rejects_malformed_signature_header(monkeypatch)
     )
     assert not valid
     assert reason == "invalid_signature_headers"
+
+
+def test_pep_holds_high_impact_action_when_risk_metadata_is_missing():
+    policy = PolicyEngine([
+        Policy("allow-export", "agent:finance", "document.export", "document:", "allow")
+    ])
+    pep = PolicyEnforcementPoint(policy, RiskEngine())
+    called = []
+    result = pep.execute(
+        lambda: called.append("executed"),
+        subject="agent:finance",
+        action="document.export",
+        resource="document:invoice-123",
+    )
+    assert result.decision == "hold"
+    assert result.reason == "HC-RISK metadata is required for this high-impact action"
+    assert not result.executed
+    assert called == []
