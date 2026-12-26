@@ -34,10 +34,9 @@ def _signal(**overrides):
     return RouteSignal(**values)
 
 
-def _engine(*rules, translation=False):
+def _engine(*rules):
     return HiddenRouteEngine(
         store=_MemoryRuleStore(RouteRuleSet(rules=list(rules))),
-        translation_adapter_available=translation,
     )
 
 
@@ -167,7 +166,7 @@ def test_language_mismatch_rule_can_target_the_signal_language():
         route_action="translate_communication",
         target_language="fr",
     )
-    result = _engine(rule, translation=True).evaluate(
+    result = _engine(rule).evaluate(
         _signal(
             event_type="language_mismatch",
             source_language="en",
@@ -177,8 +176,10 @@ def test_language_mismatch_rule_can_target_the_signal_language():
     )
     assert result["translation"]["target_language"] == "fr"
     assert result["translation"]["translated"] is False
+    assert result["translation"]["adapter_available"] is False
+    assert result["pep_decision"] == "hold"
     assert result["executed"] is False
-    assert result["execution_blockers"] == ["translation_execution_requires_explicit_adapter"]
+    assert result["execution_blockers"] == ["translation_adapter_not_configured"]
 
 
 def test_agent_unhealthy_is_held_before_action():
