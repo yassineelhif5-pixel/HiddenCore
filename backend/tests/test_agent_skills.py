@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 from fastapi.testclient import TestClient
@@ -238,7 +239,7 @@ def test_switch_request_requires_target_candidate_and_matching_risk_scope():
 def test_ghost_and_switch_api_endpoints_require_authenticated_agent(monkeypatch):
     agent_id = "agent:invoice-reader"
     token = "agent-test-token-with-sufficient-entropy"
-    monkeypatch.setenv("HC_AGENT_TOKENS", __import__("json").dumps({agent_id: token}))
+    monkeypatch.setenv("HC_AGENT_TOKENS", json.dumps({agent_id: token}))
     monkeypatch.setenv("HC_MTLS_REQUIRED", "false")
     client = TestClient(app)
     headers = {"X-HC-Agent-ID": agent_id, "Authorization": f"Bearer {token}"}
