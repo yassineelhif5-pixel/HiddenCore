@@ -1,7 +1,7 @@
 """Signed workload request authentication (HMAC-SHA256 prototype).
 
 This is a symmetric workload credential mechanism, not mTLS or Ed25519.
-Nonce state is process-local; use a shared atomic replay store for replicas.
+Replay protection is shared when HC_REDIS_URL is configured.
 """
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import hmac
 import json
 import os
 import re
-import threading
 import time
 from collections.abc import Mapping
 from typing import Any
 
+from hidden_core.replay_store import ReplayStore, build_replay_store
 from hidden_core.shield import _agent_credentials
 
 _NONCE_PATTERN = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
@@ -32,21 +32,17 @@ class WorkloadAuthenticator:
         nonce_ttl_seconds: int = 120,
         max_nonces: int = 100_000,
         clock=None,
+        replay_store: ReplayStore | None = None,
     ) -> None:
         self.max_clock_skew_seconds = max(1, max_clock_skew_seconds)
         self.nonce_ttl_seconds = max(self.max_clock_skew_seconds, nonce_ttl_seconds)
         self.max_nonces = max(100, max_nonces)
         self.clock = clock or time.time
-        self._seen: dict[tuple[str, str], float] = {}
-        self._lock = threading.Lock()
+        self.replay_store = replay_store or build_replay_store()
 
     @staticmethod
     def signing_message(
-        agent_id: str,
-        method: str,
-        path: str,
-        timestamp: str,
-        nonce: str,
+        agent_id: str, method: str, path: str, timestamp: str, nonce: str,
         payload: Mapping[str, Any],
     ) -> bytes:
         body_hash = hashlib.sha256(canonical_json(payload)).hexdigest()
@@ -57,14 +53,8 @@ class WorkloadAuthenticator:
 
     @classmethod
     def sign(
-        cls,
-        secret: str,
-        agent_id: str,
-        method: str,
-        path: str,
-        timestamp: str,
-        nonce: str,
-        payload: Mapping[str, Any],
+        cls, secret: str, agent_id: str, method: str, path: str,
+        timestamp: str, nonce: str, payload: Mapping[str, Any],
     ) -> str:
         digest = hmac.new(
             secret.encode(),
@@ -74,26 +64,21 @@ class WorkloadAuthenticator:
         return "sha256=" + digest
 
     def verify(
-        self,
-        *,
-        agent_id: str,
-        method: str,
-        path: str,
-        timestamp: str,
-        nonce: str,
-        signature: str,
-        payload: Mapping[str, Any],
+        self, *, agent_id: str, method: str, path: str, timestamp: str,
+        nonce: str, signature: str, payload: Mapping[str, Any],
     ) -> tuple[bool, str]:
         credentials = _agent_credentials()
-        blocked = {item.strip() for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",") if item.strip()}
+        blocked = {
+            item.strip() for item in os.getenv("HC_BLOCKED_AGENT_IDS", "").split(",")
+            if item.strip()
+        }
         secret = credentials.get(agent_id)
         if not secret or agent_id in blocked:
             return False, "workload_not_provisioned"
         if len(secret.encode()) < 32:
             return False, "workload_secret_too_short"
         if (
-            not timestamp.isdigit()
-            or len(timestamp) > 12
+            not timestamp.isdigit() or len(timestamp) > 12
             or not _NONCE_PATTERN.fullmatch(nonce)
             or not re.fullmatch(r"sha256=[0-9a-f]{64}", signature)
         ):
@@ -105,17 +90,14 @@ class WorkloadAuthenticator:
         if not hmac.compare_digest(expected, signature):
             return False, "invalid_request_signature"
 
-        now = self.clock()
-        with self._lock:
-            expired = [key for key, seen_at in self._seen.items() if now - seen_at > self.nonce_ttl_seconds]
-            for key in expired:
-                self._seen.pop(key, None)
-            nonce_key = (agent_id, nonce)
-            if nonce_key in self._seen:
-                return False, "request_replay_detected"
-            if len(self._seen) >= self.max_nonces:
-                return False, "replay_store_capacity_reached"
-            self._seen[nonce_key] = now
+        try:
+            accepted = self.replay_store.consume_once(
+                f"workload:{agent_id}:{nonce}", self.nonce_ttl_seconds
+            )
+        except Exception:
+            return False, "replay_store_unavailable"
+        if not accepted:
+            return False, "request_replay_detected"
         return True, "verified"
 
 
