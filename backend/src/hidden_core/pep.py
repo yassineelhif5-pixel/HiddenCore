@@ -10,7 +10,7 @@ import hmac
 import json
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
@@ -165,7 +165,7 @@ class PermitVerifier:
         if (decision.subject, decision.action, decision.resource) != (subject, action, resource):
             return EnforcementResult("deny", "permit_scope_mismatch", decision.policy_id, False)
         now = int(self.clock())
-        if decision.issued_at > now or decision.expires_at < now or decision.expires_at - decision.issued_at > 30:
+        if decision.issued_at > now or decision.expires_at <= now or decision.expires_at - decision.issued_at > 30:
             return EnforcementResult("deny", "permit_expired_or_invalid", decision.policy_id, False)
         raw = json.dumps(_decision_payload(decision), sort_keys=True, separators=(",", ":")).encode()
         expected = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
