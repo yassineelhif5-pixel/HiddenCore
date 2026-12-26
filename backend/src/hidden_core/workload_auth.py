@@ -88,6 +88,8 @@ class WorkloadAuthenticator:
         secret = credentials.get(agent_id)
         if not secret or agent_id in blocked:
             return False, "workload_not_provisioned"
+        if len(secret.encode()) < 32:
+            return False, "workload_secret_too_short"
         if not timestamp.isdigit() or not _NONCE_PATTERN.fullmatch(nonce):
             return False, "invalid_signature_headers"
         issued_at = int(timestamp)
