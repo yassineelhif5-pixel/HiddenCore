@@ -27,9 +27,9 @@ The returned permit contains `signature_algorithm: "ed25519"`, a `key_id`, and a
 
 ## Verification
 
-A downstream PEP uses `PermitVerifier.execute(..., secret=None, ed25519_public_key=<trusted-public-key>)`. It must provide the public key from its trusted configuration. Signature, exact subject/action/resource scope, expiry and one-time replay checks are performed before an ALLOW callback is invoked. Missing keys, invalid signatures and replay-store outages fail closed.
+A downstream PEP uses `PermitVerifier.execute(..., secret=None, ed25519_public_keys={"pep-2026-01": "<trusted-public-key>"})`. The mapping is trusted verifier configuration, keyed by the exact `key_id` in the permit. The verifier rejects unknown key IDs, malformed key IDs, missing `ed25519=` signature prefixes, invalid signatures, scope mismatches, expired permits and replayed decision IDs before invoking an ALLOW callback. It never accepts a public key supplied by the permit itself.
 
-The current library API accepts one configured Ed25519 public key per verifier call. A production key registry/rotation manager, signed revocation distribution and certificate-backed key lifecycle are not included in this increment.
+The mapping supports an overlap window for rotation: provision the new key ID before the issuer switches, then remove the old key ID to revoke it. Distribution, synchronization and audited change control for this mapping remain deployment responsibilities; signed remote revocation distribution and certificate-backed key lifecycle are not included in this increment.
 
 ## Security boundaries and limitations
 
