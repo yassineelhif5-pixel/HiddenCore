@@ -50,7 +50,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Initial Ed25519-signed decision permits with separate issuer private key and downstream public-key verification primitive.
 - [x] Initial HC-TRIAD A/B Ed25519 proof validation, C-signed short-lived attestation and PEP-side attestation verification primitive.
 - [ ] Separately deployed HC-TRIAD verifier service, mTLS/certificate lifecycle, trusted key-ID registry/rotation and revocation distribution.
-- [x] Optional fail-closed binding of HC-TRIAD C attestations to signed PEP permits in the reusable verifier library.
+- [x] Optional fail-closed binding of HC-TRIAD C attestations to signed Ed25519 PEP permits, including independent verification of the signed PDP decision.
 - [ ] Enable mandatory HC-TRIAD enforcement at real resource and LLM egress boundaries; deploy the independent verifier and trust infrastructure.
 - [ ] Distributed rate limiting and gateway/WAF integration.
 - [ ] Browser session cookies, CSRF protections and per-user audit attribution.
