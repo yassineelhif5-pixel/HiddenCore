@@ -6,6 +6,7 @@ import os
 import secrets
 import httpx
 import asyncio
+import sqlite3
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -16,6 +17,7 @@ from dataclasses import asdict
 from hidden_core.admin_settings import AdminSettings, admin_settings_store
 from hidden_core.audit import AuditChain
 from hidden_core.alerts import AlertIn, alert_manager, notification_dispatcher
+from hidden_core.alert_outbox import build_alert_outbox
 from hidden_core.cache import MemoryCache, RedisCache, build_cache
 from hidden_core.data_sources import DataSourceConfig, TechnicalEventIn, data_source_registry
 from hidden_core.optimizer import OptimizationRequest, recommend
@@ -48,9 +50,17 @@ async def lifespan(app: FastAPI):
     """Manage the periodic public model-catalogue refresh task."""
     task = asyncio.create_task(refresh_loop())
     app.state.freepool_task = task
+    outbox = build_alert_outbox()
+    app.state.alert_outbox = outbox
+    alert_stop = asyncio.Event()
+    alert_task = asyncio.create_task(outbox.run(notification_dispatcher, alert_stop)) if outbox else None
+    app.state.alert_task = alert_task
     try:
         yield
     finally:
+        alert_stop.set()
+        if alert_task:
+            await alert_task
         task.cancel()
         try:
             await task
@@ -583,12 +593,22 @@ def telemetry_summary() -> dict[str, int | float]:
 async def create_alert(request: AlertIn) -> dict[str, object]:
     record, created = alert_manager.create(request)
     if created:
-        record = alert_manager.update(record.alert_id, await notification_dispatcher.dispatch(record)) or record
-    return {"created": created, "alert": record.model_dump(mode="json")}
+        outbox = getattr(app.state, "alert_outbox", None)
+        if outbox is not None:
+            try:
+                await asyncio.to_thread(outbox.enqueue, record)
+            except (OSError, sqlite3.Error) as exc:
+                raise HTTPException(status_code=503, detail="Alert could not be durably queued") from exc
+        else:
+            record = alert_manager.update(record.alert_id, await notification_dispatcher.dispatch(record)) or record
+    return {"created": created, "queued": bool(created and getattr(app.state, "alert_outbox", None)), "alert": record.model_dump(mode="json")}
 
 
 @app.get("/v1/alerts")
 def list_alerts(limit: int = Query(default=100, ge=1, le=500)) -> list[dict[str, object]]:
+    outbox = getattr(app.state, "alert_outbox", None)
+    if outbox is not None:
+        return outbox.list(limit)
     return [item.model_dump(mode="json") for item in alert_manager.list(limit)]
 
 
