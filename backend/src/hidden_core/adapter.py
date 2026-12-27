@@ -125,15 +125,15 @@ class GuardedHTTPClient:
         started = time.monotonic()
 
         def perform() -> httpx.Response:
-            request = self.downstream.build_request(
+            with self.downstream.stream(
                 verb,
                 parsed,
                 headers=dict(headers or {}),
                 params=params,
                 content=content,
                 json=json,
-            )
-            with self.downstream.send(request, stream=True, follow_redirects=False) as response:
+                follow_redirects=False,
+            ) as response:
                 chunks: list[bytes] = []
                 size = 0
                 for chunk in response.iter_bytes():
@@ -150,7 +150,7 @@ class GuardedHTTPClient:
                     status_code=response.status_code,
                     headers=response_headers,
                     content=b"".join(chunks),
-                    request=request,
+                    request=response.request,
                     extensions=response.extensions,
                 )
 
