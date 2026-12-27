@@ -46,7 +46,6 @@ class GuardedHTTPClient:
         *,
         pep_client: PEPClient,
         allowed_origins: Sequence[str],
-        agent_token: str,
         control_plane_url: str,
         timeout_seconds: float = 10.0,
         max_response_bytes: int = 10 * 1024 * 1024,
@@ -62,8 +61,6 @@ class GuardedHTTPClient:
             if parsed.scheme != "https" or not parsed.host or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
                 raise ValueError("Allowed origins must be HTTPS origins without path, query or fragment")
             normalized.add(_origin(parsed))
-        if not agent_token or len(agent_token) < 16:
-            raise ValueError("agent_token must contain at least 16 characters")
         if max_response_bytes < 1:
             raise ValueError("max_response_bytes must be positive")
         if observe_latency_ms < 1:
@@ -74,7 +71,6 @@ class GuardedHTTPClient:
         self.allowed_origins = frozenset(normalized)
         self.max_response_bytes = max_response_bytes
         self.observe_latency_ms = observe_latency_ms
-        self.agent_token = agent_token
         self.telemetry = httpx.Client(
             base_url=control_plane_url.rstrip("/"),
             timeout=timeout_seconds,
@@ -232,7 +228,7 @@ class GuardedHTTPClient:
                 json=payload,
                 headers={
                     "X-HC-Agent-ID": self.agent_id,
-                    "Authorization": f"Bearer {self.agent_token}",
+                    "Authorization": f"Bearer {self.pep_client.workload_secret}",
                     "X-HC-Action": action,
                     "X-HC-Resource": resource,
                 },
