@@ -72,7 +72,7 @@ Telemetry and risk history are currently process-local and lost on restart. All 
 | HC-Trace | Runtime telemetry and audit | Initial implementation |
 | HC-Control Center | Security and risk dashboard | Prototype |
 | ShieldHiddenCore | Agent allowlist, quarantine, transport limits and security headers | Prototype |
-| HC-WORKLOAD / HC-PEP | HMAC and Ed25519 workload signatures, shared replay store, HMAC/Ed25519 decision permits and executable PEP primitives | Initial implementation |
+| HC-WORKLOAD / HC-PEP | HMAC and Ed25519 workload signatures, shared replay store, HMAC/Ed25519 decision permits, executable PEP primitives and fail-closed external Python client SDK | Initial implementation |
 | HC-TRIAD | A/B Ed25519 proof verification, optional approval binding, chain/policy checks and C-signed attestations | Initial cryptographic library |
 | HC-RESILIENCE | Runtime degradation and circuit-breaker recommendations | Prototype |
 | HC-ROUTE | User-defined anomaly routing, PEP verification and language-adaptation planning | Initial implementation |
@@ -109,7 +109,7 @@ pytest
 The direct development server does not provide the Caddy TLS/Basic Auth perimeter and must not be exposed to a network.
 
 
-## Security principles
+## External API and agent integration\n\nUse the [External PEP Client SDK](docs/EXTERNAL_PEP_CLIENT.md) from the service that owns a protected side effect. The SDK calls `POST /v1/pep/authorize`, authenticates the workload request, verifies the short-lived signed permit and invokes the local callback only for a verified `allow`. Network failures, invalid signatures, mismatched operation bindings, expired permits, `hold` and `deny` all stop execution. Only technical metadata is sent to HIDDEN CORE; the protected business payload stays in the calling service. The initial SDK supports HMAC decision verification and intentionally rejects Ed25519 permits until public-key trust distribution is implemented.\n\n## Security principles
 
 - Authorization and risk decisions are external to the LLM.
 - Unknown or unmatched operations are denied by default.
