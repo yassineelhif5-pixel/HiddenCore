@@ -110,14 +110,13 @@ def test_ed25519_permit_is_verified_before_execution():
 
 def test_untrusted_ed25519_key_id_never_executes_operation():
     calls = []
-    with _client(algorithm="ed25519") as client:
+    with _client(algorithm="ed25519") as client, pytest.raises(PermitVerificationError):
         client.decision_verification_public_keys.clear()
-        with pytest.raises(PermitVerificationError):
-            client.execute(
-                action="document.read",
-                resource="document:123",
-                operation=lambda: calls.append("executed"),
-            )
+        client.execute(
+            action="document.read",
+            resource="document:123",
+            operation=lambda: calls.append("executed"),
+        )
     assert calls == []
 
 
