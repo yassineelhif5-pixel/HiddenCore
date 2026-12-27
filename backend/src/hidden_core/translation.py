@@ -6,9 +6,9 @@ authorization through GuardedHTTPClient. HIDDEN CORE receives technical metadata
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
-
 
 from hidden_core.adapter import GuardedHTTPClient
 
@@ -76,6 +76,20 @@ class DeepLTranslationAdapter:
         self.enabled = enabled
         self.data_egress_approved = data_egress_approved
         self.max_characters = max_characters
+
+    def translate_signal(
+        self,
+        *,
+        signal: Mapping[str, Any],
+        text: str,
+    ) -> TranslationResult:
+        """Evaluate a technical HIDDEN ROUTE signal, then translate if eligible."""
+        if not self.enabled or not self.data_egress_approved:
+            raise TranslationDisabled(
+                "Translation requires HC translation enablement and explicit data-egress approval"
+            )
+        route_plan = self.guarded_client.pep_client.evaluate_route(signal)
+        return self.translate_route_message(route_plan=route_plan, text=text)
 
     def translate_route_message(
         self,

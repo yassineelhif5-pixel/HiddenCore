@@ -36,6 +36,10 @@ class PermitVerificationError(PEPClientError):
     """The returned authorization permit is invalid or cannot be trusted."""
 
 
+class RouteEvaluationError(PEPClientError):
+    """HIDDEN ROUTE could not return a valid route plan."""
+
+
 def _canonical_json(payload: Mapping[str, Any]) -> bytes:
     return json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -180,6 +184,56 @@ class PEPClient:
             request_id=nonce, request_digest=body_hash,
         )
         return permit
+
+    def evaluate_route(self, signal: Mapping[str, Any]) -> dict[str, Any]:
+        """Request a metadata-only HIDDEN ROUTE plan for this authenticated agent.
+
+        This route-plan response is advisory, not a signed execution permit. Any
+        protected side effect must still pass through execute() and verify its own PEP
+        decision. Message bodies and arbitrary fields are rejected before transmission.
+        """
+        allowed_fields = {
+            "subject", "action", "resource", "event_type", "api_status_code",
+            "error_code", "latency_ms", "failure_count", "risk_score",
+            "content_verification", "agent_health", "idempotent",
+            "source_language", "target_language", "risk",
+        }
+        payload = dict(signal)
+        if set(payload) - allowed_fields:
+            raise ValueError("Route signals accept technical metadata fields only")
+        if payload.get("subject") != self.agent_id:
+            raise ValueError("Route signal subject must match the authenticated agent")
+        action = payload.get("action")
+        resource = payload.get("resource")
+        if not isinstance(action, str) or not action or not isinstance(resource, str) or not resource:
+            raise ValueError("Route signal requires non-empty action and resource")
+
+        try:
+            response = self.client.post(
+                "/v1/route/evaluate",
+                json=payload,
+                headers={
+                    "X-HC-Agent-ID": self.agent_id,
+                    "Authorization": f"Bearer {self.workload_secret}",
+                    "X-HC-Action": action,
+                    "X-HC-Resource": resource,
+                },
+            )
+            response.raise_for_status()
+            plan = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise RouteEvaluationError("HIDDEN ROUTE evaluation could not be completed") from exc
+
+        if (
+            not isinstance(plan, dict)
+            or plan.get("engine") != "HIDDEN ROUTE"
+            or plan.get("subject") != self.agent_id
+            or plan.get("action") != action
+            or plan.get("resource") != resource
+            or not isinstance(plan.get("route_id"), str)
+        ):
+            raise RouteEvaluationError("HIDDEN ROUTE returned a mismatched or invalid plan")
+        return plan
 
     def execute(
         self,

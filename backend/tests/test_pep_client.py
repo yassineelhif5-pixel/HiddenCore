@@ -12,6 +12,7 @@ from hidden_core.client import (
     AuthorizationDenied,
     PEPClient,
     PermitVerificationError,
+    RouteEvaluationError,
 )
 
 
@@ -83,6 +84,85 @@ def _client(decision="allow", tamper=False, expired=False, algorithm="hmac-sha25
         transport=_mock_transport(decision, tamper, expired, algorithm),
         **kwargs,
     )
+
+
+def test_evaluate_route_sends_only_allowlisted_metadata_and_checks_binding():
+    captured = []
+
+    def handler(request):
+        payload = json.loads(request.content)
+        captured.append((payload, dict(request.headers)))
+        return httpx.Response(200, json={
+            "route_id": "route-123",
+            "engine": "HIDDEN ROUTE",
+            "subject": "agent:test",
+            "action": "message.send",
+            "resource": "message:123",
+            "selected_action": "translate_communication",
+            "pep_decision": "allow",
+        })
+
+    with PEPClient(
+        base_url="https://hidden-core.test",
+        agent_id="agent:test",
+        workload_secret=WORKLOAD_SECRET,
+        decision_verification_key=DECISION_KEY,
+        clock=lambda: NOW,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        plan = client.evaluate_route({
+            "subject": "agent:test",
+            "action": "message.send",
+            "resource": "message:123",
+            "event_type": "language_mismatch",
+            "source_language": "en",
+            "target_language": "fr",
+        })
+
+    payload, headers = captured[0]
+    assert plan["route_id"] == "route-123"
+    assert payload["source_language"] == "en"
+    assert headers["authorization"] == f"Bearer {WORKLOAD_SECRET}"
+    assert headers["x-hc-agent-id"] == "agent:test"
+
+
+def test_evaluate_route_rejects_business_content_before_transmission():
+    with PEPClient(
+        base_url="https://hidden-core.test",
+        agent_id="agent:test",
+        workload_secret=WORKLOAD_SECRET,
+        decision_verification_key=DECISION_KEY,
+        clock=lambda: NOW,
+        transport=httpx.MockTransport(lambda request: pytest.fail("unexpected request")),
+    ) as client, pytest.raises(ValueError):
+        client.evaluate_route({
+            "subject": "agent:test",
+            "action": "message.send",
+            "resource": "message:123",
+            "message_body": "must not be sent",
+        })
+
+
+def test_evaluate_route_rejects_mismatched_response_binding():
+    with PEPClient(
+        base_url="https://hidden-core.test",
+        agent_id="agent:test",
+        workload_secret=WORKLOAD_SECRET,
+        decision_verification_key=DECISION_KEY,
+        clock=lambda: NOW,
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={
+            "route_id": "route-123",
+            "engine": "HIDDEN ROUTE",
+            "subject": "agent:other",
+            "action": "message.send",
+            "resource": "message:123",
+        })),
+    ) as client, pytest.raises(RouteEvaluationError, match="mismatched or invalid plan"):
+        client.evaluate_route({
+            "subject": "agent:test",
+            "action": "message.send",
+            "resource": "message:123",
+        })
 
 
 def test_execute_calls_operation_only_after_verified_allow():
