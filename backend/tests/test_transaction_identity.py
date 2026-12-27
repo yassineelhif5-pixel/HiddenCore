@@ -99,7 +99,7 @@ def test_account_fingerprint_is_stable_across_key_rotation():
 
 
 def test_transaction_rejects_another_service_account():
-    identity, _, payload, envelope = _signed()
+    _, _, payload, envelope = _signed()
     other, _ = _identity()
     other = replace(other, service_account_id="svc:other")
     with pytest.raises(TransactionVerificationError, match="service_account_identity_mismatch"):
