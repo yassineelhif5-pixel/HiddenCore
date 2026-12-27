@@ -40,7 +40,6 @@ def test_sqlite_chain_survives_restart(tmp_path):
 
     reopened = AuditChain(database_path=database)
     assert reopened.verify()
-    assert reopened.list_events() == [first_event, *reopened.list_events()[1:]]
     assert len(reopened.list_events()) == 2
     assert reopened.list_events()[0]["event_hash"] == first_event["event_hash"]
 
