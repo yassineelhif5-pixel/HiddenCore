@@ -49,6 +49,8 @@ class TransactionVerificationError(ValueError):
 
 
 def _canonical(value: Mapping[str, Any]) -> bytes:
+    if not isinstance(value, Mapping):
+        raise TransactionVerificationError("payload_not_canonicalizable")
     try:
         return json.dumps(
             value,
