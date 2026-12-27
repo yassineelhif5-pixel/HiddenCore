@@ -16,9 +16,10 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Potential policy-bypass correlation from decision and enforcement metadata.
 - [x] Bounded in-process telemetry and risk histories.
 - [x] Bounded in-memory audit chain with retained verification anchor.
-- [ ] Durable event, risk and audit storage with retention policy.
-- [ ] Tenant, agent and model-level usage breakdowns.
+- [x] Optional durable SQLite audit chain with serialized writes and integrity verification.
 - [ ] Signed audit checkpoints and immutable/WORM export.
+- [ ] Durable event and risk storage with retention policy.
+- [ ] Tenant, agent and model-level usage breakdowns.
 
 ## 0.3 — HC-RISK and HC-GUARD
 
@@ -90,8 +91,20 @@ Status reflects the code in this repository, not a production deployment or secu
 - [ ] Bridge remote MCP hosts to the API's live policy/health state; add external host compatibility tests.
 - [ ] Add real provider adapters, trusted live-switch orchestration, canary and rollback enforcement.
 
-## 0.8 — HIDDEN ROUTE and intelligent adaptation\n\n- [x] User-defined routing rules with priority, technical triggers and atomic persistence.\n- [x] API anomaly, latency, risk, content verification, agent health and language mismatch signals.\n- [x] Authenticated route evaluation through the shared PEP; user rules cannot override DENY/HOLD.\n- [x] Admin UI to create, enable, disable and remove route rules.\n- [x] Safe retry/fallback/quarantine/schema-normalization recommendations with no side effects.\n- [x] Language mismatch detection and translation planning between agent communication endpoints.
-- [x] Automatic post-response observation of authenticated API 5xx/429 responses and user-configured latency breaches, with bounded admin event journal.\n- [ ] Live retry/fallback/quarantine/schema adapters with idempotency, approval, canary and rollback.\n- [ ] Actual language translation adapter with provider selection, data-egress controls and glossary/format validation.\n- [ ] Trusted source provenance for route signals and distributed route-rule storage/audit.\n\n## 0.9 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD
+## 0.8 — HIDDEN ROUTE and intelligent adaptation
+
+- [x] User-defined routing rules with priority, technical triggers and atomic persistence.
+- [x] API anomaly, latency, risk, content verification, agent health and language mismatch signals.
+- [x] Authenticated route evaluation through the shared PEP; user rules cannot override DENY/HOLD.
+- [x] Admin UI to create, enable, disable and remove route rules.
+- [x] Safe retry/fallback/quarantine/schema-normalization recommendations with no side effects.
+- [x] Language mismatch detection and translation planning between agent communication endpoints.
+- [x] Automatic post-response observation of authenticated API 5xx/429 responses and user-configured latency breaches, with bounded admin event journal.
+- [ ] Live retry/fallback/quarantine/schema adapters with idempotency, approval, canary and rollback.
+- [x] Optional DeepL translation adapter behind explicit feature and data-egress opt-in, route-plan validation and separate PEP authorization.
+- [ ] Trusted source provenance for route signals and distributed route-rule storage/audit.
+
+## 0.9 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD
 
 - [x] Architecture and protocol design documentation.
 - [ ] Signed artifact manifest verification.
