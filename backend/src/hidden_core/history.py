@@ -14,9 +14,11 @@ from typing import Any
 class SQLiteHistory:
     """Bounded, multi-process-safe JSON history backed by a local SQLite file."""
 
+    ALLOWED_TABLES = frozenset({"hc_trace_telemetry", "hc_trace_risk"})
+
     def __init__(self, database_path: str | Path, table_name: str, max_items: int) -> None:
-        if not table_name.isidentifier():
-            raise ValueError("Invalid history table name")
+        if table_name not in self.ALLOWED_TABLES:
+            raise ValueError("Unsupported history table")
         self.database_path = Path(database_path).expanduser()
         if str(self.database_path) == ":memory:":
             raise ValueError("Use the in-memory store instead of SQLite :memory:")
@@ -32,7 +34,7 @@ class SQLiteHistory:
                     created_at TEXT NOT NULL,
                     payload TEXT NOT NULL
                 )
-                """
+                """  # nosec B608 - table name is selected from ALLOWED_TABLES above.
             )
         try:
             self.database_path.chmod(0o600)
@@ -53,7 +55,7 @@ class SQLiteHistory:
             connection.execute(
                 f"INSERT INTO {self.table_name}(item_id, created_at, payload) VALUES (?, ?, ?)",
                 (item_id, created_at, serialized),
-            )
+            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
             connection.execute(
                 f"""
                 DELETE FROM {self.table_name}
@@ -63,7 +65,7 @@ class SQLiteHistory:
                 )
                 """,
                 (self.max_items,),
-            )
+            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
             connection.commit()
 
     def list(self, limit: int | None = None) -> list[dict[str, Any]]:
@@ -72,12 +74,13 @@ class SQLiteHistory:
             rows = connection.execute(
                 f"SELECT payload FROM {self.table_name} ORDER BY rowid DESC LIMIT ?",
                 (selected_limit,),
-            ).fetchall()
-        return [json.loads(row[0]) for row in rows]
+            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+            results = rows.fetchall()
+        return [json.loads(row[0]) for row in results]
 
     def count(self) -> int:
         with closing(self._connect()) as connection:
             row = connection.execute(
                 f"SELECT COUNT(*) FROM {self.table_name}"
-            ).fetchone()
+            ).fetchone()  # nosec B608 - table name is selected from ALLOWED_TABLES above.
         return int(row[0])

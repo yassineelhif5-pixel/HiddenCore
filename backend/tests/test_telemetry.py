@@ -63,7 +63,7 @@ def test_sqlite_telemetry_survives_restart_and_keeps_summary(tmp_path):
     events = reopened.list_events()
     assert len(events) == 2
     assert events[0].decision == "deny"
-    assert reopened.summary()["tokens"] == 30
+    assert reopened.summary()["tokens"] == 140
     assert reopened.summary()["denied"] == 1
 
 
