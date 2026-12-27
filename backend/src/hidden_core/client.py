@@ -11,7 +11,7 @@ import json
 import secrets
 import time
 from collections.abc import Callable, Mapping
-from typing import Any, TypeVar
+from typing import Any, Self, TypeVar
 
 import httpx
 
@@ -88,7 +88,7 @@ class PEPClient:
     def close(self) -> None:
         self.client.close()
 
-    def __enter__(self) -> "PEPClient":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -120,7 +120,7 @@ class PEPClient:
         message = (
             f"HC-WORKLOAD-V1\n{self.agent_id}\nPOST\n/v1/pep/authorize\n"
             f"{timestamp}\n{nonce}\n{body_hash}"
-        ).encode("utf-8")
+        ).encode()
         signature = "sha256=" + hmac.new(
             self.workload_secret.encode("utf-8"), message, hashlib.sha256
         ).hexdigest()
