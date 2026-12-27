@@ -132,7 +132,10 @@ class DeepLTranslationAdapter:
             raise ValueError("Message exceeds the configured translation character limit")
         if not _LANGUAGE_PATTERN.fullmatch(target_language):
             raise ValueError("Invalid target language code")
-        if source_language and not _LANGUAGE_PATTERN.fullmatch(source_language):
+        if source_language is not None and (
+            not isinstance(source_language, str)
+            or not _LANGUAGE_PATTERN.fullmatch(source_language)
+        ):
             raise ValueError("Invalid source language code")
 
         payload: dict[str, object] = {
