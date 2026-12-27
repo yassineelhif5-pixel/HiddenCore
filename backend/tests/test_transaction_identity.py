@@ -199,3 +199,18 @@ def test_transaction_rejects_noncanonical_json_values():
             nonce="nonce-HCP-TX-000000000001",
             request_id="1234567890abcdef",
         )
+
+
+def test_transaction_rejects_non_object_payload():
+    identity, private = _identity()
+    with pytest.raises(TransactionVerificationError, match="payload_not_canonicalizable"):
+        sign_transaction(
+            identity, private,
+            audience="hidden-core:production",
+            action="invoice.export",
+            resource="vault:finance",
+            payload=["not", "an", "object"],
+            issued_at=10_000,
+            nonce="nonce-HCP-TX-000000000001",
+            request_id="1234567890abcdef",
+        )
