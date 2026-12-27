@@ -16,9 +16,15 @@ class FakePEP:
     agent_id = "agent:translator"
     workload_secret = "w" * 40
 
-    def __init__(self, allow=True):
+    def __init__(self, allow=True, route_plan=None):
         self.allow = allow
+        self.route_plan = route_plan or _route_plan()
         self.calls = []
+        self.route_signals = []
+
+    def evaluate_route(self, signal):
+        self.route_signals.append(dict(signal))
+        return self.route_plan
 
     def execute(self, *, action, resource, operation, context=None, risk=None):
         self.calls.append((action, resource))
@@ -68,6 +74,37 @@ def _adapter(provider_handler, pep=None, enabled=True, approved=True, endpoint="
         data_egress_approved=approved,
     )
     return adapter, guarded, pep
+
+
+def test_translate_signal_runs_route_evaluation_then_separate_translation_pep():
+    provider_requests = []
+    pep = FakePEP(route_plan=_route_plan())
+
+    def provider(request):
+        provider_requests.append(request)
+        return httpx.Response(
+            200,
+            json={"translations": [{"text": "Bonjour", "detected_source_language": "EN"}]},
+        )
+
+    adapter, guarded, _ = _adapter(provider, pep=pep)
+    signal = {
+        "subject": "agent:translator",
+        "action": "agent.message.send",
+        "resource": "message:123",
+        "event_type": "language_mismatch",
+        "source_language": "en",
+        "target_language": "fr",
+    }
+    try:
+        result = adapter.translate_signal(signal=signal, text="Hello")
+    finally:
+        guarded.close()
+
+    assert result.text == "Bonjour"
+    assert pep.route_signals == [signal]
+    assert pep.calls == [("communication.translate", "message:123")]
+    assert len(provider_requests) == 1
 
 
 def test_route_message_translates_only_after_route_plan_and_pep_allow():
