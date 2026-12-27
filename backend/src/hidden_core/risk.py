@@ -2,10 +2,13 @@ from datetime import UTC, datetime
 from threading import Lock
 from collections import deque
 import os
+from pathlib import Path
 from typing import ClassVar, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+
+from hidden_core.history import SQLiteHistory
 
 
 class RiskAssessmentRequest(BaseModel):
@@ -96,7 +99,6 @@ class RiskEngine:
                 action_points, action_label = points, label
                 break
         add("action", "Dangerosité de l'action", action_points, action_label)
-
         add("external_destination", "Destination externe", 15 if request.external_destination else 0,
             "Données ou commandes dirigées vers un service externe")
         add("irreversible", "Caractère irréversible", 10 if request.irreversible else 0,
@@ -139,25 +141,45 @@ class RiskEngine:
 
 
 class RiskStore:
-    """Process-local risk history for the prototype."""
+    """Bounded in-memory risk history or optional durable SQLite history."""
 
-    def __init__(self) -> None:
-        self.max_items = max(100, int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000")))
+    def __init__(
+        self,
+        max_items: int | None = None,
+        database_path: str | Path | None = None,
+    ) -> None:
+        configured = int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000"))
+        self.max_items = max(100, max_items if max_items is not None else configured)
+        selected_path = database_path if database_path is not None else os.getenv("HC_TRACE_SQLITE_PATH")
+        self._history = (
+            SQLiteHistory(selected_path, "hc_trace_risk", self.max_items)
+            if selected_path else None
+        )
         self._items: deque[RiskAssessment] = deque(maxlen=self.max_items)
         self._lock = Lock()
 
     def add(self, item: RiskAssessment) -> RiskAssessment:
         with self._lock:
-            self._items.append(item)
+            if self._history is not None:
+                self._history.add(
+                    item.assessment_id, item.timestamp.isoformat(), item.model_dump(mode="json")
+                )
+            else:
+                self._items.append(item)
         return item
 
     def list(self, limit: int = 100) -> list[RiskAssessment]:
         with self._lock:
+            if self._history is not None:
+                return [RiskAssessment.model_validate(item) for item in self._history.list(limit)]
             return list(reversed(list(self._items)[-limit:]))
 
     def summary(self) -> dict[str, int | float]:
         with self._lock:
-            items = list(self._items)
+            items = (
+                [RiskAssessment.model_validate(item) for item in self._history.list()]
+                if self._history is not None else list(self._items)
+            )
         return {
             "assessments": len(items),
             "average_score": round(sum(x.score for x in items) / len(items), 1) if items else 0,

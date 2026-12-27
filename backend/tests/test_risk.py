@@ -1,4 +1,6 @@
-from hidden_core.risk import RiskAssessmentRequest, RiskEngine
+from concurrent.futures import ThreadPoolExecutor
+
+from hidden_core.risk import RiskAssessmentRequest, RiskEngine, RiskStore
 
 
 def test_low_risk_read_operation():
@@ -58,7 +60,6 @@ def test_medium_risk_recommends_monitoring():
     assert result.recommended_action == "monitor"
 
 
-
 def test_custom_thresholds_are_used_by_risk_engine():
     engine = RiskEngine(medium_threshold=30, high_threshold=60, critical_threshold=90)
     result = engine.assess(
@@ -72,3 +73,34 @@ def test_custom_thresholds_are_used_by_risk_engine():
     assert result.score == 30
     assert result.level == "medium"
     assert result.recommended_action == "monitor"
+
+
+def test_sqlite_risk_history_survives_restart(tmp_path):
+    database = tmp_path / "trace.sqlite3"
+    engine = RiskEngine()
+    first = RiskStore(database_path=database)
+    item = engine.assess(RiskAssessmentRequest(agent_id="agent:a", action="document.read"))
+    first.add(item)
+
+    reopened = RiskStore(database_path=database)
+    events = reopened.list()
+    assert len(events) == 1
+    assert events[0].assessment_id == item.assessment_id
+    assert reopened.summary()["assessments"] == 1
+
+
+def test_sqlite_risk_history_concurrent_writers(tmp_path):
+    database = tmp_path / "trace.sqlite3"
+    engine = RiskEngine()
+    stores = [RiskStore(database_path=database) for _ in range(4)]
+    requests = [
+        RiskAssessmentRequest(agent_id=f"agent:{i}", action="document.export")
+        for i in range(40)
+    ]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [
+            pool.submit(stores[i % 4].add, engine.assess(request))
+            for i, request in enumerate(requests)
+        ]
+        [future.result() for future in futures]
+    assert stores[0].summary()["assessments"] == 40
