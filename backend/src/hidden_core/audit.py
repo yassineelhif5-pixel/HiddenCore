@@ -7,6 +7,7 @@ tamper evidence and retention guarantees.
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import json
 import os
 import sqlite3
@@ -60,7 +61,7 @@ class AuditChain:
         return connection
 
     def _initialize_database(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute(
                 """
@@ -122,7 +123,7 @@ class AuditChain:
         return event
 
     def _append_sqlite(self, **fields: str) -> dict[str, Any]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 "SELECT sequence, event_hash FROM hc_audit_events ORDER BY sequence DESC LIMIT 1"
@@ -155,7 +156,7 @@ class AuditChain:
 
     def _verify_sqlite(self) -> bool:
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection:
                 rows = connection.execute(
                     "SELECT sequence, event_json, event_hash "
                     "FROM hc_audit_events ORDER BY sequence ASC"
@@ -181,7 +182,7 @@ class AuditChain:
     def list_events(self) -> list[dict[str, Any]]:
         with self._lock:
             if self.database_path is not None:
-                with self._connect() as connection:
+                with closing(self._connect()) as connection:
                     rows = connection.execute(
                         "SELECT event_json FROM hc_audit_events ORDER BY sequence ASC"
                     ).fetchall()
