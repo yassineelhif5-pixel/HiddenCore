@@ -1,21 +1,27 @@
 """Fail-closed client SDK for authorizing protected operations with HIDDEN CORE.
 
-The SDK sends technical authorization metadata only. It never forwards the protected
-operation's business payload to HIDDEN CORE and never retries a protected operation.
+Only technical authorization metadata is sent to HIDDEN CORE. Protected business payloads
+stay in the calling service, and the protected callback is never automatically retried.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
 from collections.abc import Callable, Mapping
 from typing import Any, Self, TypeVar
 
 import httpx
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 T = TypeVar("T")
+_KEY_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
 class PEPClientError(RuntimeError):
@@ -36,6 +42,20 @@ def _canonical_json(payload: Mapping[str, Any]) -> bytes:
     ).encode("utf-8")
 
 
+def _decode_base64url(value: str, expected_length: int, label: str) -> bytes:
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise ValueError(f"{label} must use unpadded base64url encoding")
+    try:
+        raw = base64.b64decode(
+            value + "=" * (-len(value) % 4), altchars=b"-_", validate=True
+        )
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError(f"Invalid base64url {label}") from exc
+    if len(raw) != expected_length:
+        raise ValueError(f"{label} must contain exactly {expected_length} bytes")
+    return raw
+
+
 def _decision_payload(permit: Mapping[str, Any]) -> dict[str, Any]:
     fields = (
         "decision_id", "subject", "action", "resource", "decision", "reason",
@@ -52,9 +72,9 @@ def _decision_payload(permit: Mapping[str, Any]) -> dict[str, Any]:
 class PEPClient:
     """Authorize a protected operation before invoking its local callback.
 
-    HMAC workload authentication and HMAC-SHA256 decision verification are supported.
-    Ed25519 decision verification is deliberately rejected until a public-key trust
-    registry is configured in this SDK. All failures prevent callback execution.
+    Workload requests use per-agent HMAC-SHA256 credentials. Decision permits can be
+    verified with HMAC-SHA256 or an Ed25519 public key pinned by key ID. All failures
+    prevent callback execution.
     """
 
     def __init__(
@@ -63,20 +83,30 @@ class PEPClient:
         base_url: str,
         agent_id: str,
         workload_secret: str,
-        decision_verification_key: str,
+        decision_verification_key: str | None = None,
+        decision_verification_public_keys: Mapping[str, str] | None = None,
         timeout_seconds: float = 5.0,
         clock: Callable[[], float] = time.time,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        if len(workload_secret.encode("utf-8")) < 32:
+        if len(workload_secret.encode()) < 32:
             raise ValueError("workload_secret must contain at least 32 bytes")
-        if len(decision_verification_key.encode("utf-8")) < 32:
+        if decision_verification_key is not None and len(decision_verification_key.encode()) < 32:
             raise ValueError("decision_verification_key must contain at least 32 bytes")
         if not agent_id or len(agent_id) > 200:
             raise ValueError("agent_id must contain between 1 and 200 characters")
+        public_keys: dict[str, bytes] = {}
+        for key_id, encoded_key in (decision_verification_public_keys or {}).items():
+            if not isinstance(key_id, str) or not _KEY_ID_PATTERN.fullmatch(key_id):
+                raise ValueError("Ed25519 public-key IDs must be valid key identifiers")
+            public_keys[key_id] = _decode_base64url(encoded_key, 32, "Ed25519 public key")
+        if decision_verification_key is None and not public_keys:
+            raise ValueError("Configure an HMAC decision key or at least one Ed25519 public key")
+
         self.agent_id = agent_id
         self.workload_secret = workload_secret
         self.decision_verification_key = decision_verification_key
+        self.decision_verification_public_keys = public_keys
         self.clock = clock
         self.client = httpx.Client(
             base_url=base_url.rstrip("/"),
@@ -110,9 +140,9 @@ class PEPClient:
             "action": action,
             "resource": resource,
             "context": dict(context or {}),
+            # PEPAuthorizationRequest includes this optional field as JSON null when absent.
+            "risk": dict(risk) if risk is not None else None,
         }
-        if risk is not None:
-            payload["risk"] = dict(risk)
 
         timestamp = str(int(self.clock()))
         nonce = secrets.token_urlsafe(24)
@@ -122,7 +152,7 @@ class PEPClient:
             f"{timestamp}\n{nonce}\n{body_hash}"
         ).encode()
         signature = "sha256=" + hmac.new(
-            self.workload_secret.encode("utf-8"), message, hashlib.sha256
+            self.workload_secret.encode(), message, hashlib.sha256
         ).hexdigest()
 
         try:
@@ -176,17 +206,36 @@ class PEPClient:
         request_digest: str,
     ) -> None:
         signed = _decision_payload(permit)
-        if permit.get("signature_algorithm") != "hmac-sha256":
-            raise PermitVerificationError("Unsupported decision signature algorithm")
-        signature = permit.get("signature")
-        if not isinstance(signature, str) or not signature.startswith("sha256="):
-            raise PermitVerificationError("Missing or malformed decision signature")
         raw = _canonical_json(signed)
-        expected = "sha256=" + hmac.new(
-            self.decision_verification_key.encode("utf-8"), raw, hashlib.sha256
-        ).hexdigest()
-        if not hmac.compare_digest(expected, signature):
-            raise PermitVerificationError("Decision signature verification failed")
+        algorithm = signed["signature_algorithm"]
+        signature = permit.get("signature")
+
+        if algorithm == "hmac-sha256":
+            if self.decision_verification_key is None:
+                raise PermitVerificationError("No HMAC decision verification key is configured")
+            if not isinstance(signature, str) or not re.fullmatch(r"sha256=[0-9a-f]{64}", signature):
+                raise PermitVerificationError("Missing or malformed HMAC decision signature")
+            expected = "sha256=" + hmac.new(
+                self.decision_verification_key.encode(), raw, hashlib.sha256
+            ).hexdigest()
+            if not hmac.compare_digest(expected, signature):
+                raise PermitVerificationError("Decision signature verification failed")
+        elif algorithm == "ed25519":
+            key_id = signed["key_id"]
+            public_key = self.decision_verification_public_keys.get(key_id)
+            if public_key is None:
+                raise PermitVerificationError("Ed25519 decision key ID is not trusted")
+            if not isinstance(signature, str) or not signature.startswith("ed25519="):
+                raise PermitVerificationError("Missing or malformed Ed25519 decision signature")
+            try:
+                signature_bytes = _decode_base64url(
+                    signature.removeprefix("ed25519="), 64, "Ed25519 signature"
+                )
+                Ed25519PublicKey.from_public_bytes(public_key).verify(signature_bytes, raw)
+            except (InvalidSignature, ValueError) as exc:
+                raise PermitVerificationError("Ed25519 decision signature verification failed") from exc
+        else:
+            raise PermitVerificationError("Unsupported decision signature algorithm")
 
         if (
             signed["subject"] != subject
