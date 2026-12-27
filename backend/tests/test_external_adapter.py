@@ -9,6 +9,7 @@ from hidden_core.client import AuthorizationDenied
 
 class FakePEP:
     agent_id = "agent:billing"
+    workload_secret = "a" * 24
 
     def __init__(self, allow=True):
         self.allow = allow
