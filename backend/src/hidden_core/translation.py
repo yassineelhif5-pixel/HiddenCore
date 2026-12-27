@@ -9,7 +9,6 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
 
 from hidden_core.adapter import GuardedHTTPClient
 
