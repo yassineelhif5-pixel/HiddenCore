@@ -12,6 +12,7 @@ from hidden_core.client import (
     AuthorizationDenied,
     PEPClient,
     PermitVerificationError,
+    RouteEvaluationError,
 )
 
 
@@ -156,7 +157,7 @@ def test_evaluate_route_rejects_mismatched_response_binding():
             "action": "message.send",
             "resource": "message:123",
         })),
-    ) as client, pytest.raises(Exception, match="mismatched or invalid plan"):
+    ) as client, pytest.raises(RouteEvaluationError, match="mismatched or invalid plan"):
         client.evaluate_route({
             "subject": "agent:test",
             "action": "message.send",
