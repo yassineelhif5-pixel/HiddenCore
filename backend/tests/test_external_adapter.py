@@ -25,7 +25,6 @@ def _client(pep, downstream, telemetry):
     return GuardedHTTPClient(
         pep_client=pep,
         allowed_origins=["https://api.partner.test"],
-        agent_token="a" * 24,
         control_plane_url="https://hidden-core.test",
         transport=downstream,
         telemetry_transport=telemetry,
