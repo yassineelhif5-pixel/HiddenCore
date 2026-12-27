@@ -203,6 +203,9 @@ class HiddenRouteEngine:
         )
 
         anomaly = signal.event_type != "normal"
+        translation_adapter_available = os.getenv(
+            "HC_TRANSLATION_ADAPTER_AVAILABLE", "false"
+        ).strip().lower() in {"1", "true", "yes", "on"}
         selected_action = matched.route_action if matched else "verify_with_hidden_core"
         reason = "Matched user-defined route rule" if matched else (
             "Anomaly detected; default route sends the operation through HIDDEN CORE"
@@ -260,13 +263,18 @@ class HiddenRouteEngine:
             if not target:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult("hold", "Translation target language is missing", matched.rule_id, False)
-            else:
+            elif not translation_adapter_available:
                 selected_action = "hold_for_review"
                 enforcement = EnforcementResult(
-                    "hold", "Translation adapter is not configured; no message was translated",
+                    "hold", "Translation adapter is not registered; no message was translated",
                     matched.rule_id, False,
                 )
                 execution_blockers.append("translation_adapter_not_configured")
+            else:
+                adjustments.append(
+                    "Translation adapter is registered; it must obtain a separate PEP permit "
+                    "and explicit data-egress approval before contacting its provider."
+                )
             adjustments.append(
                 f"Language adaptation requested: {signal.source_language or 'unknown'} -> {target or 'unspecified'}."
             )
@@ -300,7 +308,7 @@ class HiddenRouteEngine:
                     else signal.target_language
                 ),
                 "translated": False,
-                "adapter_available": False,
+                "adapter_available": translation_adapter_available,
             },
             "adjustments": adjustments,
             "execution_blockers": execution_blockers,

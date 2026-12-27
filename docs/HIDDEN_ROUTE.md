@@ -119,7 +119,42 @@ The response includes the matched rule, selected action, PEP decision, policy ID
 
 For `language_mismatch`, send source/target language metadata (e.g. `en` and `fr`). A matching rule can request `translate_communication` and set a preferred target language. HIDDEN ROUTE reports whether translation is required and which direction is requested.
 
-At present no translation adapter is installed: the evaluator returns HOLD and `translated=false`. It must not pretend that a translation occurred. A future adapter must define which communication classes may leave the current trust boundary, provider selection, data residency, glossary/terminology preservation, structured-output validation, prompt-injection defenses, token/cost budgets and audit redaction. System/developer instructions and authorization policy must never be translated into a weaker form or changed by the model.
+The optional `DeepLTranslationAdapter` is available to downstream workloads through `hidden_core.translation`. The control-plane flag `HC_TRANSLATION_ADAPTER_AVAILABLE=true` advertises that the integration has been installed; it does not execute translation on the HIDDEN CORE server. The default is false and the route evaluator continues to return HOLD until the adapter is explicitly registered.
+
+The workload adapter requires both `enabled=True` and `data_egress_approved=True`, accepts only the official DeepL Free/Pro HTTPS endpoints, checks the HIDDEN ROUTE plan and its PEP decision, then obtains a separate signed PEP permit for `communication.translate` before sending natural-language text to DeepL. The active policy must explicitly allow `communication.translate` for the agent/resource. The provider API key and message body never enter HIDDEN CORE telemetry. Translation output is returned to the calling workload; the route event remains `translated=false` because HIDDEN CORE does not see or assert the provider output.
+
+Example workload wiring (the `HC_AGENT_TOKENS` value and workload signing secret are the same per-agent credential):
+
+```python
+from hidden_core.client import PEPClient
+from hidden_core.adapter import GuardedHTTPClient
+from hidden_core.translation import DeepLTranslationAdapter
+
+with PEPClient(
+    base_url="https://hidden-core.example",
+    agent_id="agent:translator",
+    workload_secret=agent_workload_credential,
+    decision_verification_public_keys={"pep-signing-2026": public_key_base64url},
+) as pep:
+    with GuardedHTTPClient(
+        pep_client=pep,
+        allowed_origins=["https://api-free.deepl.com"],
+        control_plane_url="https://hidden-core.example",
+    ) as guarded:
+        translator = DeepLTranslationAdapter(
+            guarded_client=guarded,
+            api_key=deepl_api_key,
+            endpoint="https://api-free.deepl.com",
+            enabled=True,
+            data_egress_approved=True,
+        )
+        result = translator.translate_route_message(
+            route_plan=route_plan_from_hidden_route,
+            text=approved_message_text,
+        )
+```
+
+Only explicitly approved communication text may leave the workload trust boundary. Do not send system/developer instructions, authorization policies, credentials, tool schemas, secrets, or structured control messages for translation. The adapter preserves provider formatting but does not validate semantic equivalence or guarantee that translated instructions preserve their original security meaning; the receiving agent must treat translated content as untrusted input and independently enforce policy. Configure provider data residency, glossary/terminology, budgets and audit redaction before enabling egress.
 
 ## Safe adaptation model
 
@@ -131,7 +166,7 @@ At present no translation adapter is installed: the evaluator returns HOLD and `
 | Fallback model | Returns target candidate | Provider adapter, canary, health confirmation and rollback |
 | Quarantine agent | Recommends isolation | Authenticated quarantine-control adapter and approval |
 | Normalize contract | Recommends schema validation | Versioned schema/contract adapter |
-| Translate communication | Language plan only | Controlled translation provider/adapter and output verification |
+| Translate communication | Language plan; HOLD unless an adapter is registered | DeepL adapter, explicit egress opt-in and separate PEP permit; semantic review remains the caller's responsibility |
 
 All route responses have `executed=false`, `live_routing_performed=false` and `protected_action_authorized=false`. A downstream PEP must independently verify a short-lived signed permit before any protected side effect.
 
@@ -141,5 +176,5 @@ All route responses have `executed=false`, `live_routing_performed=false` and `p
 - The built-in observer sees API responses handled by this HIDDEN CORE instance only. External API clients/connectors must call the route endpoint or install an adapter; HIDDEN ROUTE is not a transparent network proxy.
 - Automatic 5xx/429 and latency observations are post-response detection. They cannot retroactively prevent the failed request; pre-execution PEP enforcement is still required at the protected resource boundary.
 - Risk and health signal provenance needs trusted collectors and signature-bound source identity.
-- No live retries, model switches, quarantine changes, schema rewrites or message translations occur.
+- HIDDEN CORE never translates message bodies itself. The optional external DeepL adapter is invoked by the calling workload only after an eligible route plan, explicit data-egress approval and a separate PEP ALLOW permit.
 - Passing CI does not establish production readiness; complete the production-readiness gate in the main README.

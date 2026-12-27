@@ -159,6 +159,53 @@ def test_language_mismatch_requires_translation_adapter_and_never_fakes_translat
     assert "translation_adapter_not_configured" in result["execution_blockers"]
 
 
+def test_registered_translation_adapter_is_offered_only_when_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("HC_TRANSLATION_ADAPTER_AVAILABLE", "true")
+    rule = RouteRule(
+        name="Translate for receiving agent",
+        trigger="language_mismatch",
+        route_action="translate_communication",
+        target_language="fr",
+    )
+    result = _engine(rule).evaluate(
+        _signal(
+            event_type="language_mismatch",
+            source_language="en",
+            target_language="de",
+        ),
+        pep=_pep(),
+    )
+    assert result["selected_action"] == "translate_communication"
+    assert result["pep_decision"] == "allow"
+    assert result["translation"]["adapter_available"] is True
+    assert result["translation"]["translated"] is False
+    assert result["execution_blockers"] == []
+    assert result["executed"] is False
+    assert result["protected_action_authorized"] is False
+
+
+def test_pep_deny_overrides_registered_translation_adapter(monkeypatch):
+    monkeypatch.setenv("HC_TRANSLATION_ADAPTER_AVAILABLE", "true")
+    rule = RouteRule(
+        name="Translate for receiving agent",
+        trigger="language_mismatch",
+        route_action="translate_communication",
+        target_language="fr",
+    )
+    result = _engine(rule).evaluate(
+        _signal(
+            event_type="language_mismatch",
+            source_language="en",
+            target_language="fr",
+        ),
+        pep=_pep(allowed=False),
+    )
+    assert result["selected_action"] == "block"
+    assert result["pep_decision"] == "deny"
+    assert result["translation"]["adapter_available"] is True
+    assert result["executed"] is False
+
+
 def test_language_mismatch_rule_can_target_the_signal_language():
     rule = RouteRule(
         name="Translate for receiving agent",
