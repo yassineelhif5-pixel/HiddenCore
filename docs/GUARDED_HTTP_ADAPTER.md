@@ -27,7 +27,6 @@ with PEPClient(
     with GuardedHTTPClient(
         pep_client=pep,
         allowed_origins=["https://billing.partner.example"],
-        agent_token=agent_bearer_token,
         control_plane_url="https://hidden-core.example",
         observe_latency_ms=1200,
     ) as api:
@@ -45,7 +44,7 @@ with PEPClient(
 ## Security boundaries
 
 - The workload HMAC secret, decision verification keys, partner credentials and business payload remain in the calling service. Never place secrets or body content in `context`, `risk`, `action` or `resource`.
-- Configure the `HC_AGENT_TOKENS` entry for the same agent ID. The bearer token is used only for the separate route-observation endpoint; it is not sent to the downstream API.
+- Configure the `HC_AGENT_TOKENS` entry for the same agent ID. The per-agent credential is used as the bearer token and HMAC workload secret for HIDDEN CORE requests; it is never sent to the downstream API. Store it in a secret manager.
 - Exact HTTPS origin allowlisting and disabled redirects reduce SSRF and redirect risks. Also enforce outbound network egress policy at the host/container/network layer; hostname allowlisting alone does not pin DNS resolution.
 - Route telemetry is best effort. A telemetry outage never masks the downstream response. It is advisory and occurs after the call; it cannot undo a side effect or retroactively block it.
 - No automatic retry, fallback, failover or schema rewriting occurs. Do not retry non-idempotent operations based solely on a route recommendation.
