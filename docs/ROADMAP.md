@@ -17,16 +17,16 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Bounded in-process telemetry and risk histories.
 - [x] Bounded in-memory audit chain with retained verification anchor.
 - [x] Optional durable SQLite audit chain with serialized writes and integrity verification.
+- [x] Optional durable SQLite telemetry and risk history with bounded retention.
 - [ ] Signed audit checkpoints and immutable/WORM export.
-- [ ] Durable event and risk storage with retention policy.
 - [ ] Tenant, agent and model-level usage breakdowns.
+- [ ] Independent durable database adapter for multi-node deployments.
 
 ## 0.3 — HC-RISK and HC-GUARD
 
 - [x] Explainable deterministic risk scoring (0–100).
 - [x] Sensitivity, privilege, action, external destination and irreversibility factors.
 - [x] Risk history and summary APIs.
-- [x] Default-deny policy evaluation.
 - [ ] Calibrate weights and thresholds against representative workload baselines.
 - [ ] Versioned policy schema, policy administration and tenant-specific scopes.
 - [ ] Trusted adapter attestations for every risk input.
@@ -101,7 +101,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] Language mismatch detection and translation planning between agent communication endpoints.
 - [x] Automatic post-response observation of authenticated API 5xx/429 responses and user-configured latency breaches, with bounded admin event journal.
 - [ ] Live retry/fallback/quarantine/schema adapters with idempotency, approval, canary and rollback.
-- [x] Optional DeepL translation adapter behind explicit feature and data-egress opt-in, route-plan validation and separate PEP authorization.
+- [x] Optional DeepL translation adapter behind explicit feature and data-egress opt-in, route-plan validation and separate PEP.
 - [ ] Trusted source provenance for route signals and distributed route-rule storage/audit.
 
 ## 0.9 — HC-INTEGRITY, HC-RECOVERY and HC-TRIAD

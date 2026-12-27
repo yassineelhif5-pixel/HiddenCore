@@ -2,10 +2,13 @@ from datetime import UTC, datetime
 from threading import Lock
 from collections import deque
 import os
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+
+from hidden_core.history import SQLiteHistory
 
 
 class TelemetryEventIn(BaseModel):
@@ -32,10 +35,20 @@ class TelemetryEvent(TelemetryEventIn):
 
 
 class TelemetryStore:
-    """Process-local prototype store. Replace with durable, access-controlled storage."""
+    """Bounded in-memory telemetry or optional durable SQLite history."""
 
-    def __init__(self) -> None:
-        self.max_events = max(100, int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000")))
+    def __init__(
+        self,
+        max_events: int | None = None,
+        database_path: str | Path | None = None,
+    ) -> None:
+        configured = int(os.getenv("HC_MEMORY_MAX_EVENTS", "5000"))
+        self.max_events = max(100, max_events if max_events is not None else configured)
+        selected_path = database_path if database_path is not None else os.getenv("HC_TRACE_SQLITE_PATH")
+        self._history = (
+            SQLiteHistory(selected_path, "hc_trace_telemetry", self.max_events)
+            if selected_path else None
+        )
         self._events: deque[TelemetryEvent] = deque(maxlen=self.max_events)
         self._lock = Lock()
 
@@ -53,16 +66,24 @@ class TelemetryStore:
             possible_bypass=possible_bypass,
         )
         with self._lock:
-            self._events.append(event)
+            if self._history is not None:
+                self._history.add(event.event_id, event.timestamp.isoformat(), event.model_dump(mode="json"))
+            else:
+                self._events.append(event)
         return event
 
     def list_events(self, limit: int = 100) -> list[TelemetryEvent]:
         with self._lock:
+            if self._history is not None:
+                return [TelemetryEvent.model_validate(item) for item in self._history.list(limit)]
             return list(reversed(list(self._events)[-limit:]))
 
     def summary(self) -> dict[str, int | float]:
         with self._lock:
-            events = list(self._events)
+            events = (
+                [TelemetryEvent.model_validate(item) for item in self._history.list()]
+                if self._history is not None else list(self._events)
+            )
         return {
             "total_events": len(events),
             "allowed": sum(e.decision == "allow" for e in events),
