@@ -35,5 +35,5 @@ and the process crashes before recording success, the job may be sent again.
 Consumers should use the stable `alert_id` as an idempotency key where their
 provider supports it. The SQLite database is single-host operational state,
 not a distributed queue or tamper-evident audit ledger. Protect and back up the
-mounted volume. Dead-letter records remain visible through the alert listing
-and the internal outbox statistics API; automated DLQ replay is not included.
+mounted volume. Dead-letter records remain visible through the alert listing and the admin-only
+`GET /v1/admin/alerts/outbox` counts endpoint. Automated DLQ replay is not included.

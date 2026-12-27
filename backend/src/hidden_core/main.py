@@ -611,6 +611,15 @@ def list_alerts(limit: int = Query(default=100, ge=1, le=500)) -> list[dict[str,
         return outbox.list(limit)
     return [item.model_dump(mode="json") for item in alert_manager.list(limit)]
 
+@app.get("/v1/admin/alerts/outbox")
+def alert_outbox_status(authorization: str | None = Header(default=None)) -> dict[str, object]:
+    require_admin(authorization)
+    outbox = getattr(app.state, "alert_outbox", None)
+    if outbox is None:
+        return {"enabled": False, "counts": {}}
+    return {"enabled": True, "counts": outbox.stats()}
+
+
 
 @app.post("/v1/optimizer/recommend")
 def optimize_model_cost(request: OptimizationRequest) -> dict[str, object]:
