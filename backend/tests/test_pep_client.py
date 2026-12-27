@@ -34,6 +34,7 @@ def _canonical(value):
 def _mock_transport(decision="allow", tamper=False, expired=False, algorithm="hmac-sha256"):
     def handler(request):
         payload = json.loads(request.content)
+        assert request.headers["Authorization"] == f"Bearer {WORKLOAD_SECRET}"
         nonce = request.headers["X-HC-Nonce"]
         digest = hashlib.sha256(_canonical(payload)).hexdigest()
         permit = {

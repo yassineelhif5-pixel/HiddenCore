@@ -161,6 +161,7 @@ class PEPClient:
                 json=payload,
                 headers={
                     "X-HC-Agent-ID": self.agent_id,
+                    "Authorization": f"Bearer {self.workload_secret}",
                     "X-HC-Timestamp": timestamp,
                     "X-HC-Nonce": nonce,
                     "X-HC-Signature": signature,
