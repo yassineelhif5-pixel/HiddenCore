@@ -65,7 +65,7 @@ Status reflects the code in this repository, not a production deployment or secu
 - [x] HC-DATA: allowlisted technical metadata registration and ingestion.
 - [x] HC-OPTIMIZER: cost/quality/latency/region recommendation engine.
 - [x] HC-MCP: optional stdio tools for risk, telemetry, recommendations and alerts.
-- [ ] Durable alert outbox, retries, dead-letter queue and background delivery worker (implementation under CI validation).
+- [x] Durable alert outbox, retries, dead-letter queue and background delivery worker.
 - [ ] Real read-only source connectors and per-source workload identity.
 - [ ] Production Redis/TLS HA, monitoring and managed secret-store integration.
 - [ ] Full integration tests against controlled provider and database test environments.
