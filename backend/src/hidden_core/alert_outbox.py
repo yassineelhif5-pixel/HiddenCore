@@ -153,11 +153,8 @@ class AlertOutbox:
                     {
                         "channel": item["channel"],
                         "status": (
-                            item["state"] if item["state"] in {"sent", "skipped"}
-                            else "failed" if item["state"] == "dead"
-                            else "failed" if item["state"] == "pending" and item["attempts"] > 0
-                            else "skipped" if item["state"] == "pending" and item["attempts"] == 0
-                            else "skipped"
+                            item["state"] if item["state"] in {"sent", "skipped", "pending", "processing"}
+                            else "failed"
                         ),
                         "detail": item["last_error"] or (
                             "queued" if item["state"] in {"pending", "processing"} else ""
@@ -190,7 +187,7 @@ class AlertOutbox:
             if item is None:
                 try:
                     await asyncio.wait_for(stop.wait(), timeout=self.poll_seconds)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
                 continue
             alert = item["alert"].model_copy(update={"channels": [item["channel"]]})
@@ -199,7 +196,7 @@ class AlertOutbox:
                 result = results[0] if results else DeliveryResult(
                     channel=item["channel"], status="failed", detail="no_delivery_result"
                 )
-            except Exception as exc:  # worker must survive provider adapter faults
+            except (OSError, ValueError, RuntimeError) as exc:  # provider adapters expose operational errors
                 result = DeliveryResult(
                     channel=item["channel"], status="failed", detail=type(exc).__name__
                 )
