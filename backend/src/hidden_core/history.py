@@ -53,9 +53,9 @@ class SQLiteHistory:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute(
-                f"INSERT INTO {self.table_name}(item_id, created_at, payload) VALUES (?, ?, ?)",
+                f"INSERT INTO {self.table_name}(item_id, created_at, payload) VALUES (?, ?, ?)",  # nosec B608 - allowlisted table identifier; values are parameterized.
                 (item_id, created_at, serialized),
-            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+            )
             connection.execute(
                 f"""
                 DELETE FROM {self.table_name}
@@ -63,24 +63,24 @@ class SQLiteHistory:
                     SELECT item_id FROM {self.table_name}
                     ORDER BY rowid DESC LIMIT ?
                 )
-                """,
+                """,  # nosec B608 - allowlisted table identifier; values are parameterized.
                 (self.max_items,),
-            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+            )
             connection.commit()
 
     def list(self, limit: int | None = None) -> list[dict[str, Any]]:
         selected_limit = self.max_items if limit is None else max(0, min(limit, self.max_items))
         with closing(self._connect()) as connection:
             rows = connection.execute(
-                f"SELECT payload FROM {self.table_name} ORDER BY rowid DESC LIMIT ?",
+                f"SELECT payload FROM {self.table_name} ORDER BY rowid DESC LIMIT ?",  # nosec B608 - allowlisted table identifier; values are parameterized.
                 (selected_limit,),
-            )  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+            )
             results = rows.fetchall()
         return [json.loads(row[0]) for row in results]
 
     def count(self) -> int:
         with closing(self._connect()) as connection:
             row = connection.execute(
-                f"SELECT COUNT(*) FROM {self.table_name}"
-            ).fetchone()  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+                f"SELECT COUNT(*) FROM {self.table_name}"  # nosec B608 - table name is selected from ALLOWED_TABLES above.
+            ).fetchone()
         return int(row[0])
