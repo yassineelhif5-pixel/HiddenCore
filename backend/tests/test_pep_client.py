@@ -77,37 +77,34 @@ def test_execute_calls_operation_only_after_verified_allow():
 @pytest.mark.parametrize("decision", ["deny", "hold"])
 def test_non_allow_decision_never_executes_operation(decision):
     calls = []
-    with _client(decision=decision) as client:
-        with pytest.raises(AuthorizationDenied):
-            client.execute(
-                action="document.read",
-                resource="document:123",
-                operation=lambda: calls.append("executed"),
-            )
+    with _client(decision=decision) as client, pytest.raises(AuthorizationDenied):
+        client.execute(
+            action="document.read",
+            resource="document:123",
+            operation=lambda: calls.append("executed"),
+        )
     assert calls == []
 
 
 def test_invalid_signature_never_executes_operation():
     calls = []
-    with _client(tamper=True) as client:
-        with pytest.raises(PermitVerificationError):
-            client.execute(
-                action="document.read",
-                resource="document:123",
-                operation=lambda: calls.append("executed"),
-            )
+    with _client(tamper=True) as client, pytest.raises(PermitVerificationError):
+        client.execute(
+            action="document.read",
+            resource="document:123",
+            operation=lambda: calls.append("executed"),
+        )
     assert calls == []
 
 
 def test_expired_permit_never_executes_operation():
     calls = []
-    with _client(expired=True) as client:
-        with pytest.raises(PermitVerificationError):
-            client.execute(
-                action="document.read",
-                resource="document:123",
-                operation=lambda: calls.append("executed"),
-            )
+    with _client(expired=True) as client, pytest.raises(PermitVerificationError):
+        client.execute(
+            action="document.read",
+            resource="document:123",
+            operation=lambda: calls.append("executed"),
+        )
     assert calls == []
 
 
