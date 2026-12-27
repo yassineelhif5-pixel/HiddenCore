@@ -148,8 +148,15 @@ with PEPClient(
             enabled=True,
             data_egress_approved=True,
         )
-        result = translator.translate_route_message(
-            route_plan=route_plan_from_hidden_route,
+        result = translator.translate_signal(
+            signal={
+                "subject": "agent:translator",
+                "action": "agent.message.send",
+                "resource": "message:123",
+                "event_type": "language_mismatch",
+                "source_language": "en",
+                "target_language": "fr",
+            },
             text=approved_message_text,
         )
 ```
