@@ -222,6 +222,8 @@ class PEPClient:
                 raise PermitVerificationError("Decision signature verification failed")
         elif algorithm == "ed25519":
             key_id = signed["key_id"]
+            if not isinstance(key_id, str) or not _KEY_ID_PATTERN.fullmatch(key_id):
+                raise PermitVerificationError("Ed25519 decision key ID is malformed")
             public_key = self.decision_verification_public_keys.get(key_id)
             if public_key is None:
                 raise PermitVerificationError("Ed25519 decision key ID is not trusted")
